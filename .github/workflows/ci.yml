@@ -41,6 +41,32 @@ jobs:
 
       - uses: ./
 
+  # The regression suite again, over the whole supported range of jj rather
+  # than only the newest. `jj run` is the one thing jj-ci leans on that has
+  # moved under it, 0.44 is the floor the README promises, and the `checks` job
+  # above already runs the suite at `latest` on both runners — so whatever
+  # ships next is covered the day it ships, without this list being touched.
+  #
+  # `only: tests` because the rest of the stage judges a tree and has nothing
+  # to say about which jj is installed.
+  versions:
+    name: tests (jj ${{ matrix.jj }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        jj: ['0.44.0', '0.45.1', '0.46.0']
+        os: [ubuntu-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./
+        with:
+          only: tests
+          jj-version: ${{ matrix.jj }}
+
   # `uses: ./` runs the action straight out of the workspace. Everyone else gets
   # it as a separate download, where $GITHUB_ACTION_PATH points elsewhere and
   # bin/jj-ci arrives as a copy rather than a symlink. That is the path worth

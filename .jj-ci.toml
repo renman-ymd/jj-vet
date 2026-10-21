@@ -118,3 +118,25 @@ stages = ["push", "ci"]
 command = ["nu", "--no-config-file", "scripts/check-links.nu"]
 requires = ["nu"]
 stages = ["push", "ci"]
+
+# The regression suite: a throwaway repository per case under a temp
+# directory, driven through the real entry point. Every other check here reads
+# the source; this is the only one that runs the tool, and the git backend —
+# two git hooks and a jj repository hidden inside .git — has nothing else that
+# would notice it breaking.
+#
+# Only "ci". It builds a repository per case and runs jj in each, which is
+# seconds rather than the milliseconds everything else here costs, and the
+# push stage is the gate someone waits on.
+#
+# No `paths`, for the same reason as the links check above and one of its own:
+# this is the check the version matrix in .github/workflows/ci.yml runs on its
+# own, and a `paths` skip there would be a matrix that quietly ran nothing.
+#
+# `requires` names git too. jj reaches a git store through a library, so a
+# machine can have jj and nushell and no git binary at all; there the suite
+# should say it cannot run rather than fail.
+[checks.tests]
+command = ["nu", "--no-config-file", "tests/run.nu"]
+requires = ["nu", "jj", "git"]
+stages = ["ci"]
