@@ -83,9 +83,11 @@ def normalize-format [table: record, file: string]: nothing -> record {
 }
 
 def normalize-checks [table: record, file: string]: nothing -> table {
+  # reduce, not each: an error raised inside `each` reaches the caller as
+  # "Eval block failed with pipeline input", with the reason buried under it.
   $table
   | columns
-  | each { |name|
+  | reduce --fold [] { |name, acc|
       let c = ($table | get $name)
       reject-unknown ($c | columns) $CHECK_KEYS $file $"checks.($name)"
 
@@ -105,7 +107,7 @@ def normalize-checks [table: record, file: string]: nothing -> table {
       # Reading a description needs no checkout.
       let workspace = ($c | get -o workspace | default ($input == "description"))
 
-      {
+      $acc | append {
         name: $name
         command: (expect-command ($c | get -o command) $file $"checks.($name)")
         stages: ($c | get -o stages | default ["push"])
