@@ -67,6 +67,34 @@ jobs:
           only: tests
           jj-version: ${{ matrix.jj }}
 
+  # The Nix install, built and run on each system the flake exposes. `nix flake
+  # check` only looks at the system it runs on, so a system with no runner here
+  # would be one the flake offers and nothing has ever built.
+  #
+  # The arm64 Linux runner is named by version because it has no `-latest`
+  # label.
+  flake:
+    name: flake (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            os: ubuntu-latest
+          - system: aarch64-linux
+            os: ubuntu-24.04-arm
+          - system: aarch64-darwin
+            os: macos-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: cachix/install-nix-action@v31
+
+      - run: nix flake check --print-build-logs
+
   # `uses: ./` runs the action straight out of the workspace. Everyone else gets
   # it as a separate download, where $GITHUB_ACTION_PATH points elsewhere and
   # bin/jj-ci arrives as a copy rather than a symlink. That is the path worth
