@@ -90,7 +90,7 @@ action](docs/github-actions.md).
 
 | Page | Covers |
 | --- | --- |
-| [install.md](docs/install.md) | the module, the two jj aliases, nushell completions |
+| [install.md](docs/install.md) | the module, the Nix flake, the two jj aliases, nushell completions |
 | [config.md](docs/config.md) | `.jj-ci.toml`: checks, stages, filesets, formatters |
 | [commands.md](docs/commands.md) | `jj push`, `jj ci`, `jj-ci checks`, tugging |
 | [git.md](docs/git.md) | driving a git repository: the hooks, and what differs |

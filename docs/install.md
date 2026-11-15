@@ -35,6 +35,69 @@ jj-ci is a syntax error in your shell startup, not just a broken jj-ci. The
 `parse` and `load` checks in this repository's own `.jj-ci.toml` exist partly
 for that.
 
+## With Nix
+
+The repository is a flake, built for `x86_64-linux`, `aarch64-linux` and
+`aarch64-darwin`:
+
+```bash
+nix run github:renman-ymd/jj-ci -- doctor
+```
+
+| Output | |
+| --- | --- |
+| `packages.<system>.default` | `bin/jj-ci`, and the nushell module in `share/jj-ci` |
+| `overlays.default` | `pkgs.jj-ci`, built against the jj and git of the nixpkgs it is applied to |
+| `homeModules.default` | a home-manager module, `programs.jj-ci` |
+| `checks.<system>` | the package, and a run of it in a jj and in a git repository |
+
+The package brings its own jj and git. Every call jj-ci makes names them by
+store path, so the executable, the nushell module and a git hook all work with
+neither installed — which is the ordinary case for someone driving git, who has
+no reason to have jj on `PATH`. The executable also puts both first on `PATH`,
+so the checks it runs see the same two.
+
+**Which jj that is matters if you drive jj yourself.** `packages.default` runs
+the one this flake's lock file names, and a newer jj writes an operation log an
+older one cannot read. Take the overlay, which uses the jj of your own nixpkgs,
+or name yours:
+
+```nix
+jj-ci.override { jujutsu = pkgs.jujutsu; }
+```
+
+The nushell module is the `share/jj-ci` directory of the package, and the `use`
+line from above becomes:
+
+```nix
+programs.nushell.extraConfig = "use ${pkgs.jj-ci}/share/jj-ci";
+```
+
+### The home-manager module
+
+```nix
+{
+  imports = [ inputs.jj-ci.homeModules.default ];
+  programs.jj-ci.enable = true;
+}
+```
+
+That installs the package, built against `programs.jujutsu.package` and
+`programs.git.package`, so jj-ci runs the jj and the git you already have. What
+else it does depends on which of the two you drive:
+
+| Option | Default | |
+| --- | --- | --- |
+| `jujutsu.enable` | `programs.jujutsu.enable` | adds the `ci` and `push` [aliases](#the-jj-aliases) to jj's configuration |
+| `jujutsu.enableNushellCompletions` | `true` | generates and sources the [completions](#nushell-completions) for those two aliases |
+| `enableNushellIntegration` | `home.shell.enableNushellIntegration` | adds the `use` line, for `jj-ci …` as native commands |
+
+There is no switch for git, because there is nothing to write on its behalf: the
+gate is a pair of hooks inside each repository, and home-manager could only
+install hooks for every repository at once, through `core.hooksPath`, which
+would silence the ones a repository already has. Run `jj-ci install` in the
+repositories you want gated, as [below](#the-git-hooks).
+
 ## The git hooks
 
 In a git repository `jj-ci install` writes `pre-push` and `commit-msg` instead,
