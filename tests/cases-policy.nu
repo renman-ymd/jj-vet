@@ -70,6 +70,19 @@ export def policy-cases []: nothing -> list<record> {
     }
 
     {
+      name: "a description check outside the workspace still reads the description"
+      run: {|ctx|
+        let log = ($ctx.dir | path join "message.log")
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") (
+          (header) + (capture $log) + "workspace = false\n"
+        ))
+
+        assert-ok (jj-ci $work [ci]) "ci passes"
+        assert-eq (captured $log) "feat: policy" "and the check was handed the description"
+      }
+    }
+
+    {
       name: "a paths check is skipped when nothing it watches changed"
       run: {|ctx|
         let log = ($ctx.dir | path join "files.log")

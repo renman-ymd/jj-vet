@@ -42,14 +42,14 @@ crate](../examples/rust.jj-ci.toml).
 | `command` | required | argv. `$files` marks where matched paths go; otherwise they are appended |
 | `stages` | `["push"]` | `push` (the gate), `ci` (`jj ci --stage ci`), or any name you invent |
 | `scope` | `"tip"` | `tip`: the commit being published. `each`: every published commit |
-| `input` | `"files"` | `description`: the commit description arrives on stdin, no checkout |
+| `input` | `"files"` | `description`: the commit description arrives on stdin; no checkout unless `workspace = false` |
 | `paths` | `[]` | filesets; the check is skipped when the revision changed nothing matching |
 | `pass-files` | `true` | append the matched paths to `command` (`false` = use `paths` only to decide) |
 | `requires` | `[]` | binary names; the check is skipped, with a reason, when one is not on `PATH` |
 | `skip-if` | `[]` | argv; exit 0 means skip |
 | `skip-reason` | `"skip-if matched"` | what the skipped line says |
 | `cache` | `true` | remember that this commit passed this check |
-| `workspace` | `false` | run in the real working copy instead of an isolated one |
+| `workspace` | `false` (`true` for `input = "description"`) | run in the real working copy instead of an isolated one |
 | `enabled` | `true` | |
 | `doc` | `""` | a note to your future self |
 

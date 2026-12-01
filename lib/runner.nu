@@ -99,6 +99,7 @@ export def execute [
               check: $e.check
               change: $e.change
               argv: (exec argv-for $check $e.files)
+              stdin: (if $check.input == "description" { jj description $e.commit } else { null })
               cache: $check.cache
             }
           })
@@ -173,7 +174,7 @@ export def revision []: nothing -> int {
   mut results = []
   mut failed = false
   for e in $entries {
-    let r = (exec run-one $e.argv $env.PWD null $plan.verbose)
+    let r = (exec run-one $e.argv $env.PWD $e.stdin $plan.verbose)
     verdict $e.change $e.check $r.status (exec fmt-duration $r.seconds)
     if $r.status == "fail" and ($r.output | is-not-empty) { print $r.output }
     if $r.status == "pass" and $e.cache { cache store $plan.cache_dir $commit $e.check }
