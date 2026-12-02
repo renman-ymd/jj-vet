@@ -60,6 +60,16 @@ export def checks [
   if $json { $rows | to json --raw } else { $rows }
 }
 
+# The policy with every default applied, as jj-vet reads it.
+export def policy [
+  file?: string # a policy file, read with no repository around it (default: this repository's)
+  --json # one line of JSON
+  --vcs: string = "" # force jj or git, instead of reading the repository
+]: nothing -> any {
+  let read = (commands policy invoke $file $vcs)
+  if $json { $read | to json --raw } else { $read }
+}
+
 # Run the push stage over what would be published, then `jj git push`.
 export def --wrapped push [...rest: string]: nothing -> nothing {
   if ("--help" in $rest) or ("-h" in $rest) {
@@ -135,6 +145,7 @@ In a git repository the gate is the pre-push hook instead, and `jj-vet vet` is
 how you run a stage by hand.
 
   (ansi cyan)jj-vet checks(ansi reset) [stage] [--json]         list a stage without running it
+  (ansi cyan)jj-vet policy(ansi reset) [file] [--json]          the policy, every default applied
   (ansi cyan)jj-vet init(ansi reset) [--detect]                write a jj-vet.toml here
   (ansi cyan)jj-vet install(ansi reset)                        the jj aliases, or the git hooks
   (ansi cyan)jj-vet completions(ansi reset) nushell            completions for those aliases
@@ -186,6 +197,10 @@ def "main vet" [
 
 def "main checks" [stage: string = "push", --json, --vcs: string = ""]: nothing -> nothing {
   try { print (checks $stage --json=$json --vcs $vcs) } catch { |e| fail $e }
+}
+
+def "main policy" [file?: string, --json, --vcs: string = ""]: nothing -> nothing {
+  try { print (policy $file --json=$json --vcs $vcs) } catch { |e| fail $e }
 }
 
 def --wrapped "main push" [...rest: string]: nothing -> nothing {

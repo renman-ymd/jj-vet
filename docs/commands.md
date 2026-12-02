@@ -103,6 +103,14 @@ in nushell a real one you can filter. `--json` gives one line, which is what the
 `requires` and `skip-if` are deliberately *not* evaluated: the machine asking
 for the list is usually not the one that will run them.
 
+## `jj-vet policy [file] [--json]`
+
+The policy as jj-vet reads it, every default applied: which stages a check is
+in, its scope, whether it needs a checkout, and the identity its cached passes
+are kept under. Given a file, it reads that file alone and needs no repository
+around it, which is what the [flake export](./install.md) builds on; without
+one, it reads the policy of the repository you are in.
+
 ## `jj-vet init [--detect] [--force]`, `jj-vet doctor`, `jj-vet install`, `jj-vet completions nushell`
 
 `init` writes a starting `jj-vet.toml`; `--detect` starts from a hook runner

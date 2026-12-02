@@ -217,6 +217,27 @@ stages = ["push", "ci"]
     }
 
     {
+      name: "policy prints a file's policy with every default applied, with no repository"
+      run: {|ctx|
+        let dir = ($ctx.dir | path join "plain")
+        mkdir $dir
+        let file = ($dir | path join "jj-vet.toml")
+        (header) + "[checks.message]\ncommand = [\"true\"]\ninput = \"description\"\n"
+        | save --force --raw $file
+
+        let r = (jj-vet $dir [policy $file --json])
+        assert-ok $r "it needs no repository"
+        let check = ($r.out | from json | get checks | first)
+        assert-eq $check.stages ["push"] "a stage defaults to push"
+        assert-eq $check.scope "each" "a description check visits every commit"
+        assert-eq $check.workspace true "and needs no checkout"
+        assert ($check.identity | is-not-empty) "each check carries its identity"
+
+        assert-fails (jj-vet $dir [policy ($dir | path join "absent.toml")]) "a missing file is an error"
+      }
+    }
+
+    {
       name: "autodetect stands a detected runner in for checks the policy does not declare"
       run: {|ctx|
         let work = (jj-repo ($ctx.dir | path join "repo"))

@@ -74,6 +74,13 @@ def template []: nothing -> string {
     --help(-h)
   ]
 
+  # Print the policy with every default applied
+  export extern "jj-vet policy" [
+    file?: path               # a policy file, read with no repository (default: this repository)
+    --json                    # one line of JSON
+    --help(-h)
+  ]
+
   # Create a jj-vet.toml in this repository
   export extern "jj-vet init" [
     --detect                  # start from a detected hook runner
