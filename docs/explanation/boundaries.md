@@ -3,9 +3,9 @@ title: What jj-vet does not do
 weight: 4
 ---
 
-jj-vet leaves several things out on purpose. Each of these has been asked for,
-or would be easy to add, and each would make the tool worse at its one job:
-telling you whether what you are about to publish passes your checks.
+jj-vet leaves several things out on purpose, because each would make the tool
+worse at its one job: telling you whether what you are about to publish passes
+your checks.
 
 ## No pre-commit hook
 

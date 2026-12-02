@@ -16,21 +16,22 @@ render hook so that the existing `nushell` fence label is highlighted, and a
 vendored copy of FlexSearch, because the theme otherwise downloads it during
 the build and the build then fails in the Nix sandbox. The runner-up is
 Zensical, which would need no front matter but cannot highlight Nushell today
-and, in my test, produced an empty site inside the Nix sandbox. Per-version
+and, when tested here, produced an empty site inside the Nix sandbox. Per-version
 documentation builds are not needed now.
 
 How to read this note: claims with a URL are from the project that owns them.
-"Tested here" marks something I ran on 2026-12-02 against nixpkgs-unstable
+"Tested here" marks something run on 2026-12-02 against nixpkgs-unstable
 revision `19160084b0cc42000496021458929aa1b5c34f81` (last modified 2026-11-30);
-the scratch sites are not in the repository. "Not established" marks what I
-could not settle.
+the scratch sites are not in the repository. "Not established" marks what
+could not be settled.
 
 ## 1. Framework
 
 ### What the repository has
 
-I read `README.md`, `CONTEXT.md`, `docs/{install,config,commands,git,github-actions,design}.md`,
-the seven ADRs, `jj-vet.toml` and `scripts/check-links.nu`.
+This note covers `README.md`, `CONTEXT.md`, `docs/{install,config,commands,git,github-actions,design}.md`,
+the seven ADRs, `jj-vet.toml` and `scripts/check-links.nu`. The six `docs/`
+pages have since been reorganised along the lines it recommends.
 
 - The six `docs/` pages are 128 to 234 lines each. Their relative links use the
   form `./git.md`, `../README.md`, `../examples/rust.jj-vet.toml` and
@@ -95,7 +96,7 @@ Diátaxis is the choice because: its two axes classify the existing pages with
 little argument (the page map below); its explanation kind has a natural home for
 `design.md` and the ADRs; and its iterative workflow suits fixing five pages
 rather than rewriting all of them. The cost is that it says nothing about
-glossaries or ADRs, so those placements are my judgement (below).
+glossaries or ADRs, so those placements are a judgement call (below).
 
 ### Proposed page map
 
@@ -141,7 +142,7 @@ published, since the kind's one hard rule is reliability. Diátaxis says not to
 create empty sections; do not publish a Tutorials section until that page
 exists.
 
-Where the two odd documents go (my judgement; Diátaxis is silent):
+Where the two odd documents go (a judgement call; Diátaxis is silent):
 
 - **ADRs: publish, as explanation.** They record why the tool is the way it is,
   which is what the explanation page says that kind is for. `docs/git.md`
@@ -155,17 +156,16 @@ Where the two odd documents go (my judgement; Diátaxis is silent):
 
 ## 2. Static site generator
 
-### Method and what I could not check
+### Method and what could not be checked
 
 Versions come from the release feeds of each project (GitHub releases API,
 npm registry) read on 2026-12-02. nixpkgs versions come from
 `nix eval --raw github:NixOS/nixpkgs/<rev>#<attr>.version` with the revision
-above. The `nixpkgs` indirect reference in my local registry was stale (it
-showed zensical 0.0.72 where unstable has 0.1.4), so I pinned the revision.
+above.
 
-I built real sites only for Hugo with Hextra and for Zensical. Starlight,
-VitePress and Docusaurus are not packaged in nixpkgs and I did not build them;
-what is said about them comes from their documentation and package metadata.
+Real sites were built only for Hugo with Hextra and for Zensical. Starlight,
+VitePress and Docusaurus are not packaged in nixpkgs and were not built; what
+is said about them comes from their documentation and package metadata.
 
 ### Maintenance status and Nix packaging
 
@@ -189,9 +189,9 @@ The tested Zensical sandbox result: with `zensical` from nixpkgs in a
 printed "Build finished in 0.26s", emitted no warnings, and left `site/` empty.
 The same derivation with `--option sandbox false` printed "17 issues found",
 took 2.25 s, and produced the site. The same command outside Nix also worked.
-I tried five variants (removing `.cache`, touching the source files to a current
-mtime, setting `HOME`, two logging attempts). The cause is not established, and
-I did not test on Linux, where the Nix sandbox differs. CI would run on Linux,
+Five variants were tried (removing `.cache`, touching the source files to a
+current mtime, setting `HOME`, two logging attempts). The cause is not
+established, and Linux, where the Nix sandbox differs, was not tested. CI would run on Linux,
 so this may not transfer, but it is the one place where a generator built in
 the sandbox behaved differently from the same generator outside it.
 
@@ -219,7 +219,7 @@ here, `layouts/_markup/render-codeblock-nushell.html` containing
 `{{ transform.Highlight .Inner "nu" .Options }}` made `nushell` fences
 highlight under Hextra 0.13.0. The hook replaces the theme's own code-block
 partial for that language, so the copy button the theme adds to other blocks
-would need reproducing; I did not do that.
+would need reproducing, which was not done.
 
 ### Features, link handling and deployment
 
@@ -242,7 +242,7 @@ Findings that decided the choice:
    Pygments gaining a lexer would change this for Zensical, MkDocs and Sphinx;
    the pull request has been open since 2026-08-18 without review comments.
 2. **Nix.** Hugo is one packaged binary and Hextra is a pinned source tree, so
-   the site is a plain `stdenv.mkDerivation`; I built it with
+   the site is a plain `stdenv.mkDerivation`, built here with
    `--option sandbox true`. The one obstacle is Hextra's FlexSearch download:
    `layouts/_partials/scripts/search.html` calls `resources.GetRemote` on
    `cdn.jsdelivr.net`, and the sandbox build failed with "no such host". The
@@ -254,7 +254,7 @@ Findings that decided the choice:
    the closure.
 3. **Titles and ordering.** MkDocs-family generators read the first heading and
    take the order from the config, so the docs need no change. Hugo does not:
-   in my build every sidebar entry was its file name ("install.md",
+   in the test build every sidebar entry was its file name ("install.md",
    "config.md") until a `title` is given. Hextra also orders by `weight`. So
    each page gains a few lines of front matter. How GitHub displays front
    matter at the top of a `.md` file: not established here, and it affects the
@@ -370,8 +370,8 @@ behaviour. Then Docusaurus has the only built-in mechanism of the generators
 compared; Material has `mike` (third party; it deploys to a branch, which does
 not fit a `workflow` Pages source without building every version in one run);
 Zensical lists versioning as planned; for Hugo the route would be one Nix
-derivation per tag assembled under subdirectories of one artifact, which I did
-not try. The action reference page can state "since v2" next to an input in the
+derivation per tag assembled under subdirectories of one artifact, which was
+not tried. The action reference page can state "since v2" next to an input in the
 meantime.
 
 ## 3. Recommendation
@@ -385,7 +385,7 @@ Reasons, in the order of the criteria:
    highlighters have no Nushell lexer to enable. Starlight and VitePress do
    have it, through Shiki, but need Node and an npm dependency tree in Nix.
 2. **Nix.** `hugo` is in nixpkgs unstable at 0.170.0. Hextra 0.13.0 is a pinned
-   flake input. I built the converted docs with `nix build --option sandbox true`
+   flake input. The converted docs built with `nix build --option sandbox true`
    after vendoring FlexSearch. The docs build fits the existing flake
    (`packages.docs`, plus a `checks.docs` entry that `nix flake check` and the CI
    `flake` job already run) and the existing `.#ci` devShell can carry `hugo`
@@ -408,8 +408,8 @@ together and rebuild in CI.
 `zensical.toml`, packaged, search and admonitions built in. It loses on two
 facts: no Nushell lexer in Pygments, and the empty-output result in the Nix
 sandbox on darwin. Choose it instead if the Pygments pull request (3263) merges
-and reaches nixpkgs, or if you write a Pygments lexer plugin and accept
-maintaining it, and the sandbox behaviour is explained or does not occur on
+and reaches nixpkgs, or if a Pygments lexer plugin is written and maintained
+here, and the sandbox behaviour is explained or does not occur on
 Linux. Its roadmap also lists versioning as unbuilt.
 
 **What would change the decision:**
@@ -495,7 +495,7 @@ more natural fit for CI than a check run through `jj run`.
 - Whether relative `.md` links work in Starlight.
 - Any Nix build of Starlight, VitePress or Docusaurus.
 - Docusaurus's admonitions, tabs and broken-link detection, and Sphinx's
-  versioning extensions, which I did not re-read.
+  versioning extensions, which were not re-read.
 - The state of MkDocs 2.0 from MkDocs's own sources. Everything above comes from
   the Material for MkDocs team.
 - Whether a `jj run` copy can run `nix build` for the docs check.

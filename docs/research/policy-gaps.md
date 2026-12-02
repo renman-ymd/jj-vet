@@ -6,12 +6,11 @@ what belongs in a workflow for good, and what jj-vet cannot express yet.
 
 ## Sources
 
-65 repositories, read through the GitHub API: projects in C, C++, Python and
-Haskell, a few open-source tools, a game, web applications, and one
-organisation's shared GitHub automation. 36 had at least one workflow, and
-those workflows came to 29 distinct setups, since several repositories share
-copies. The other 29 had no GitHub workflow, and only one of those had CI
-elsewhere. Repository names are left out on purpose.
+65 repositories: projects in C, C++, Python and Haskell, a few open-source
+tools, a game, web applications, and a repository of shared GitHub
+automation. 36 had at least one workflow, and those workflows came to 29
+distinct setups, since several repositories share copies. The other 29 had no
+GitHub workflow, and only one of those had CI elsewhere.
 
 Most workflows did not check code. Of the 36 repositories with CI:
 

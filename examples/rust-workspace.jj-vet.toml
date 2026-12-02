@@ -1,12 +1,12 @@
 # A Cargo workspace of several crates, plus example programs under demos/
 # that are not workspace members.
 #
-# Before jj-vet, these checks lived in three places. Git hooks in .githooks/
-# ran nightly rustfmt, `cargo check` and clippy at commit time, and checked
-# the message format; every contributor had to point core.hooksPath at them
-# by hand. A pull-request workflow ran clippy, rustfmt and a build again, only
-# for the crates the pull request changed, and built each demo. A second
-# workflow ran the tests under cargo-tarpaulin and uploaded the coverage.
+# These checks lived in three places. Git hooks in .githooks/ ran nightly
+# rustfmt, `cargo check` and clippy at commit time, and checked the message
+# format; every contributor had to point core.hooksPath at them by hand. A
+# pull-request workflow ran clippy, rustfmt and a build again, only for the
+# crates the pull request changed, and built each demo. A second workflow ran
+# the tests under cargo-tarpaulin and uploaded the coverage.
 #
 # Here the hooks become the "push" stage, and the pull-request checks become
 # the "ci" stage. The coverage upload stays in the workflow: it needs a token,

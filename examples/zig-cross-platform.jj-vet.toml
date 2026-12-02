@@ -5,10 +5,10 @@
 # X11 and GL headers with apt-get, then ran the checks. The Windows job could
 # not use the policy, so it repeated `zig build` and `zig build test` by hand,
 # and every change to those commands had to be made twice. jj-vet runs natively
-# on Windows, so both jobs now run the same action. The Windows job passes
-# `only: build,test`: the action runs with --strict, where a check skipped by
-# `requires` or `skip-if` fails, so choosing the checks per runner belongs in
-# the workflow.
+# on Windows, so with this policy both jobs run the same action, the Windows
+# one with `only: build,test`: the action runs with --strict, where a check
+# skipped by `requires` or `skip-if` fails, so choosing the checks per runner
+# belongs in the workflow.
 #
 # The headers come from the flake's default devShell, which also provides Zig
 # and mdBook. Where Nix is installed (a Linux or macOS runner, or a laptop),
