@@ -3,7 +3,7 @@ use $"($LIB)/log.nu" *
 use $"($LIB)/jj.nu"
 use $"($LIB)/git.nu"
 use $"($LIB)/vcs.nu"
-use $"($LIB)/config.nu"
+use $"($LIB)/policy.nu"
 use $"($LIB)/render.nu"
 use $"($LIB)/detect.nu"
 use $"($LIB)/legacy.nu"
@@ -49,7 +49,7 @@ export def invoke [bin: string, backend: string]: nothing -> int {
 }
 
 def policy-report [repo: record]: nothing -> int {
-  let file = (config find $repo.root)
+  let file = (policy find $repo.root)
   if $file == null {
     line "policy" (
       if $repo.backend == "jj" {
@@ -65,7 +65,7 @@ def policy-report [repo: record]: nothing -> int {
     return 0
   }
 
-  let cfg = (try { config load $repo.root } catch { |e|
+  let cfg = (try { policy load $repo.root } catch { |e|
     line "policy" $"($file) — (ansi red)invalid(ansi reset)"
     print ($e.msg)
     return 1

@@ -3,7 +3,7 @@ const LIB = path self "../lib"
 use $"($LIB)/log.nu" *
 use $"($LIB)/jj.nu"
 use $"($LIB)/vcs.nu"
-use $"($LIB)/config.nu"
+use $"($LIB)/policy.nu"
 use $"($LIB)/render.nu"
 use $"($LIB)/runner.nu"
 use $"($LIB)/legacy.nu"
@@ -25,12 +25,12 @@ export def invoke [
   cd $repo.jj_root
   vcs sync $repo
 
-  let file = (config find $repo.root)
+  let file = (policy find $repo.root)
   if $file == null {
     err $"no jj-vet.toml in ($repo.root) — run `jj-vet init` to create one(legacy policy-hint $repo.root)"
     return 1
   }
-  let cfg = (config load $repo.root)
+  let cfg = (policy load $repo.root)
   render ensure $cfg
 
   let revset = (

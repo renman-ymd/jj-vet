@@ -1,6 +1,7 @@
 use log.nu [info, warn]
 use jj.nu
 use legacy.nu
+use policy.nu [FORMAT_KEYS]
 
 const BEGIN = "# >>> jj-vet managed — generated from jj-vet.toml >>>"
 const END = "# <<< jj-vet managed <<<"
@@ -16,20 +17,9 @@ export def block [cfg: record]: nothing -> string {
     | columns
     | each { |name|
         let t = ($cfg.format | get $name)
-        let base = [
-          $"fix.tools.($name).command = (toml-array $t.command)"
-          $"fix.tools.($name).patterns = (toml-array $t.patterns)"
-          $"fix.tools.($name).enabled = (if $t.enabled { 'true' } else { 'false' })"
-        ]
-        let lines = (if $t.line-range-arg != null {
-          $base | append $"fix.tools.($name).line-range-arg = (toml-str $t.line-range-arg)"
-        } else { $base })
-        if $t.run-tool-if-zero-line-ranges != null {
-          $lines | append (
-            $"fix.tools.($name).run-tool-if-zero-line-ranges = "
-            + (if $t.run-tool-if-zero-line-ranges { "true" } else { "false" })
-          )
-        } else { $lines }
+        $FORMAT_KEYS
+        | where { |key| ($t | get $key) != null }
+        | each { |key| $"fix.tools.($name).($key) = (toml-value ($t | get $key))" }
       }
     | flatten
   )
@@ -123,6 +113,10 @@ def toml-str [value: string]: nothing -> string {
   $'"($escaped)"'
 }
 
-def toml-array [values: list<string>]: nothing -> string {
-  $"[($values | each { |v| toml-str $v } | str join ', ')]"
+def toml-value [value: any]: nothing -> string {
+  match ($value | describe) {
+    "bool" => (if $value { "true" } else { "false" })
+    "string" => (toml-str $value)
+    _ => $"[($value | each { |v| toml-str $v } | str join ', ')]"
+  }
 }

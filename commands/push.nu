@@ -3,7 +3,7 @@ const LIB = path self "../lib"
 use $"($LIB)/log.nu" *
 use $"($LIB)/jj.nu"
 use $"($LIB)/vcs.nu"
-use $"($LIB)/config.nu"
+use $"($LIB)/policy.nu"
 use $"($LIB)/render.nu"
 use $"($LIB)/runner.nu"
 use $"($LIB)/legacy.nu"
@@ -33,7 +33,7 @@ export def invoke [self_cmd: list<string>, rest: list<string>]: nothing -> int {
 
   if not $args.own.no_tug { jj tug }
 
-  let file = (config find $repo.root)
+  let file = (policy find $repo.root)
   if $file == null {
     let hint = (legacy policy-hint $repo.root)
     if ($hint | is-not-empty) { warn $"nothing checked: no jj-vet.toml($hint)" }
@@ -45,7 +45,7 @@ export def invoke [self_cmd: list<string>, rest: list<string>]: nothing -> int {
     return (push-now $args.passthru)
   }
 
-  let cfg = (config load $repo.root)
+  let cfg = (policy load $repo.root)
   render ensure $cfg
 
   # Before the dry run: rewriting moves the bookmarks. The revset is jj fix's

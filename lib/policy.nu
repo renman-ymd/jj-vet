@@ -1,22 +1,33 @@
+# The one module that knows the shape of jj-vet.toml: where it lives, which
+# keys it accepts, what each defaults to, and what a key implies for the others.
+# Everything else reads the normalised record `read` returns.
+
 use log.nu [warn]
 use detect.nu
 
+export const FILE = "jj-vet.toml"
+export const FORMAT_KEYS = [command patterns enabled line-range-arg run-tool-if-zero-line-ranges]
+
+const TOP_KEYS = [jj-vet filesets bootstrap format checks]
+const META_KEYS = [version autodetect]
 const CHECK_KEYS = [
   command stages scope input paths pass-files requires skip-if skip-reason enabled cache doc
   workspace
 ]
-const FORMAT_KEYS = [command patterns enabled line-range-arg run-tool-if-zero-line-ranges]
-const TOP_KEYS = [jj-vet filesets bootstrap format checks]
 
 export def find [root: string]: nothing -> any {
-  let file = ($root | path join "jj-vet.toml")
+  let file = ($root | path join $FILE)
   if ($file | path exists) { $file } else { null }
 }
 
 export def load [root: string]: nothing -> record {
   let file = (find $root)
-  if $file == null { error make { msg: "no jj-vet.toml in this repository" } }
+  if $file == null { error make { msg: $"no ($FILE) in this repository" } }
+  read $file
+}
 
+# A policy file anywhere, with no repository around it.
+export def read [file: string]: nothing -> record {
   let raw = (open --raw $file)
   let doc = (try { $raw | from toml } catch { |e|
     error make { msg: $"($file) is not valid TOML: ($e.msg)" }
@@ -25,18 +36,18 @@ export def load [root: string]: nothing -> record {
   reject-unknown ($doc | columns) $TOP_KEYS $file "top level"
 
   let meta = ($doc | get -o jj-vet | default {})
+  reject-unknown ($meta | columns) $META_KEYS $file "[jj-vet]"
   let version = ($meta | get -o version | default 1)
   if $version > 1 {
     warn $"($file) declares version ($version); this jj-vet understands 1"
   }
-
-  let checks = (normalize-checks ($doc | get -o checks | default {}) $file)
   let autodetect = ($meta | get -o autodetect | default false)
 
-  let checks = (if ($checks | is-empty) and $autodetect {
-    detect suggest $root
+  let declared = ($doc | get -o checks | default {})
+  let source = (if ($declared | is-empty) and $autodetect {
+    detect suggest ($file | path dirname)
   } else {
-    $checks
+    $declared
   })
 
   {
@@ -47,18 +58,21 @@ export def load [root: string]: nothing -> record {
     filesets: ($doc | get -o filesets | default {})
     bootstrap: (normalize-bootstrap ($doc | get -o bootstrap) $file)
     format: (normalize-format ($doc | get -o format | default {}) $file)
-    checks: $checks
+    checks: (normalize-checks $source $file)
   }
 }
 
 def normalize-bootstrap [table: any, file: string]: nothing -> any {
   if $table == null { return null }
+  reject-unknown ($table | columns) [command fingerprint] $file "bootstrap"
   {
     command: (expect-command ($table | get -o command) $file "bootstrap")
     fingerprint: ($table | get -o fingerprint | default [])
   }
 }
 
+# Every key of FORMAT_KEYS is present, null where the policy leaves it out, so
+# that rendering it into jj's config needs no list of its own.
 def normalize-format [table: record, file: string]: nothing -> record {
   $table
   | columns
@@ -99,19 +113,15 @@ def normalize-checks [table: record, file: string]: nothing -> table {
         error make { msg: $"($file): checks.($name).scope must be \"tip\" or \"each\"" }
       }
 
-      let paths = ($c | get -o paths | default [])
-
-      # Reading a description needs no checkout.
-      let workspace = ($c | get -o workspace | default ($input == "description"))
-
       $acc | append {
         name: $name
         command: (expect-command ($c | get -o command) $file $"checks.($name)")
         stages: ($c | get -o stages | default ["push"])
         scope: $scope
         input: $input
-        workspace: $workspace
-        paths: $paths
+        # Reading a description needs no checkout.
+        workspace: ($c | get -o workspace | default ($input == "description"))
+        paths: ($c | get -o paths | default [])
         pass-files: ($c | get -o pass-files | default true)
         requires: ($c | get -o requires | default [])
         skip-if: ($c | get -o skip-if | default [])
@@ -136,7 +146,7 @@ def expect-command [value: any, file: string, where: string]: nothing -> list<st
   $value | each { |a| $a | into string }
 }
 
-def reject-unknown [got: list<string>, known: list<string>, file: string, where: string] {
+def reject-unknown [got: list<string>, known: list<string>, file: string, where: string]: nothing -> nothing {
   let unknown = ($got | where { |k| $k not-in $known })
   if ($unknown | is-not-empty) {
     error make {

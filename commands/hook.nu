@@ -8,7 +8,7 @@ use $"($LIB)/log.nu" *
 use $"($LIB)/jj.nu"
 use $"($LIB)/git.nu"
 use $"($LIB)/vcs.nu"
-use $"($LIB)/config.nu"
+use $"($LIB)/policy.nu"
 use $"($LIB)/render.nu"
 use $"($LIB)/runner.nu"
 use $"($LIB)/plan.nu"
@@ -18,7 +18,7 @@ export def pre-push [self_cmd: list<string>, stdin_text: string]: nothing -> int
   # Before anything is prepared: a branch without a policy is one jj-vet has
   # nothing to say about, and it should cost nothing to push.
   let root = (vcs workspace-root "git")
-  if (config find $root) == null { return 0 }
+  if (policy find $root) == null { return 0 }
 
   let repo = (vcs detect "git")
   cd $repo.jj_root
@@ -36,7 +36,7 @@ export def pre-push [self_cmd: list<string>, stdin_text: string]: nothing -> int
   let revs = (jj revisions $revset)
   if ($revs | is-empty) { return 0 }
 
-  let cfg = (config load $repo.root)
+  let cfg = (policy load $repo.root)
   render ensure $cfg
 
   let label = ($input.targets | each { |t| short $t.remote_ref } | str join ", ")
@@ -60,10 +60,10 @@ export def commit-msg [path: string]: nothing -> int {
   # A message is read, never a revision, so this hook never needs the jj side
   # of the repository prepared.
   let root = (vcs workspace-root "git")
-  if (config find $root) == null { return 0 }
+  if (policy find $root) == null { return 0 }
 
   let checks = (
-    config load $root
+    policy load $root
     | get checks
     | where enabled
     | where input == "description"

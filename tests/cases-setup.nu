@@ -217,6 +217,19 @@ stages = ["push", "ci"]
     }
 
     {
+      name: "autodetect stands a detected runner in for checks the policy does not declare"
+      run: {|ctx|
+        let work = (jj-repo ($ctx.dir | path join "repo"))
+        "" | save --force --raw ($work | path join "lefthook.yml")
+        policy $work "[jj-vet]\nautodetect = true\n"
+        assert-eq (listed $work "push") ["lefthook"] "the runner becomes a push check"
+
+        policy $work ("[jj-vet]\nautodetect = true\n" + (passing-check))
+        assert-eq (listed $work "push") ["fine"] "until the policy declares checks of its own"
+      }
+    }
+
+    {
       name: "doctor names what jj-ci left behind, and its rendered block stops a run"
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check)))

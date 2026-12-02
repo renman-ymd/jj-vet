@@ -44,30 +44,23 @@ export def probe [root: string]: nothing -> any {
   $RUNNERS | where { |r| ($root | path join $r.marker) | path exists } | get -o 0
 }
 
-# `prek` shares pre-commit's config file, so it wins when installed.
-export def suggest [root: string]: nothing -> table {
+# The checks as a policy would declare them, for the policy module to
+# normalise. `prek` shares pre-commit's config file, so it wins when installed.
+export def suggest [root: string]: nothing -> record {
   let found = (probe $root)
-  if $found == null { return [] }
+  if $found == null { return {} }
 
   let bin = if $found.bin == "pre-commit" and (which prek | is-not-empty) { "prek" } else { $found.bin }
   let command = ($found.command | each { |a| if $a == $found.bin { $bin } else { $a } })
 
-  [
-    {
-      name: $found.name
+  {
+    $found.name: {
       command: $command
-      stages: ["push"]
-      scope: "tip"
-      input: "files"
       workspace: true
-      paths: []
       pass-files: $found.pass-files
       requires: [$bin]
-      skip-if: []
-      skip-reason: "skip-if matched"
-      enabled: true
       cache: false
       doc: $"autodetected from ($found.marker)"
     }
-  ]
+  }
 }
