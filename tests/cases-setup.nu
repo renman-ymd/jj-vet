@@ -311,7 +311,7 @@ stages = ["push", "ci"]
 
         let r = (jj-vet $work [vet])
         assert-fails $r "a run refuses the old block rather than adding a colliding one"
-        assert-in "jj-ci, jj-vet's former name" $r.out "and says whose block it is"
+        assert-in "jj-ci, jj-vet's former name" ($r.out | unwrapped) "and says whose block it is"
       }
     }
 

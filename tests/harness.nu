@@ -114,9 +114,13 @@ export def plain []: string -> string {
 }
 
 # Nushell wraps an error it renders to the terminal's width, or to 80 columns
-# with none, so a phrase can straddle two lines. This joins them back.
+# with none, so a phrase can straddle two lines, and a message that starts with
+# a path breaks wherever that path's length puts it. A continuation line starts
+# with the error's gutter, and a break can fall just after a hyphen or a slash.
 export def unwrapped []: string -> string {
-  $in | str replace --all --regex '\n[ \t]*' ' '
+  $in
+  | str replace --all --regex '([-/])\n[ \t]*(?:[|│][ \t]*)?' '$1'
+  | str replace --all --regex '\n[ \t]*(?:[|│][ \t]*)?' ' '
 }
 
 # --- git ---------------------------------------------------------------------
