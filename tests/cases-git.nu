@@ -5,7 +5,8 @@
 # than calling the hook by hand, because the hook's contract is git's and the
 # interesting half of it is what git puts on the hook's stdin.
 #
-# What these assert is docs/git.md.
+# What these assert is docs/how-to/git-repository.md and
+# docs/explanation/git-repositories.md.
 
 const HERE = path self "."
 use $"($HERE)/harness.nu" *

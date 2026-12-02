@@ -88,7 +88,7 @@
       );
 
       # lib.checks turns one stage of a policy into flake checks; lib.source is
-      # the source to hand it. See docs/install.md.
+      # the source to hand it. See docs/how-to/nix.md.
       lib = import ./nix/lib.nix { inherit lib package; };
 
       homeModules.default = import ./nix/home-manager.nix { inherit version; };

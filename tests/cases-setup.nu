@@ -1,6 +1,6 @@
 # The commands that run no check: writing a policy, listing one, and wiring
-# jj-vet into jj. What these assert is docs/install.md and the last sections of
-# docs/commands.md.
+# jj-vet into jj. What these assert is docs/how-to/jj-aliases.md and the
+# sections of docs/reference/commands.md from `jj-vet checks` on.
 
 const HERE = path self "."
 use $"($HERE)/harness.nu" *

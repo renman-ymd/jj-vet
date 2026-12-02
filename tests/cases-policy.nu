@@ -1,5 +1,5 @@
 # What a policy says about which checks run, and on what: the keys of
-# docs/config.md, and the flags of `jj vet` that narrow or widen them.
+# docs/reference/policy.md, and the flags of `jj vet` that narrow or widen them.
 #
 # None of it depends on the backend, so every case here uses a jj repository,
 # which is the cheaper of the two to build.

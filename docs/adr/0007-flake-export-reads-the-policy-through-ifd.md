@@ -1,4 +1,7 @@
-# The flake export reads jj-vet's own policy through IFD
+---
+title: "The flake export reads jj-vet's own policy through IFD"
+weight: 7
+---
 
 jj-vet's flake can turn one stage of a policy into flake checks. Nix gets the policy with its defaults applied by building jj-vet's own reading of it and importing the result during evaluation (import from derivation), so the defaults have a single implementation instead of a second one in Nix. The cost is IFD's, and it is documented: evaluation has to build that step first, evaluating another system's checks needs a builder for that system, and setups that set `allow-import-from-derivation = false` cannot use the export.
 

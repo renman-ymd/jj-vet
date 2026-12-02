@@ -1,4 +1,7 @@
-# Native on every jj platform; Nix is optional
+---
+title: "Native on every jj platform; Nix is optional"
+weight: 1
+---
 
 jj-ci runs natively on every platform both jj and Nushell ship binaries for (macOS, Windows and Linux, on x64 and arm64), through every entry point: the CLI, the jj aliases, the git hooks, the Nushell module and the GitHub Action. Neither Nix nor Lix runs natively on Windows, so Nix is never required: it is an adapter that can provision tools, package jj-ci and test it, and nothing in jj-ci depends on it.
 

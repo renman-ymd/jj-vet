@@ -1,0 +1,265 @@
+---
+title: Commands
+weight: 2
+---
+
+Every jj-vet command, its flags and their defaults. jj-vet runs in three forms,
+which take the same commands:
+
+- as a script: `nu path/to/jj-vet/mod.nu vet`, which is what the jj aliases,
+  the git hooks and the GitHub action run;
+- through the `bin/jj-vet` symlink, or the `jj-vet` executable of the Nix
+  package: `jj-vet vet`;
+- as a Nushell module, after `use path/to/jj-vet`. The commands are then named
+  after the directory's basename, so a checkout in a directory called `jj-vet`
+  gives `jj-vet vet`, with Nushell's own help and completion.
+
+In a jj repository, `jj vet` and `jj push` are the two jj aliases that
+`jj-vet install` sets up, and they take the flags of `jj-vet vet` and
+`jj-vet push`.
+
+Run as a script, `--help` lists a command's flags without descriptions. The
+descriptions are shown when jj-vet is loaded as a Nushell module, and on this
+page.
+
+## Exit status
+
+| Status | Meaning |
+| --- | --- |
+| 0 | every selected check passed or was skipped |
+| 1 | a check failed, or jj-vet refused or failed to run |
+
+Loaded as a Nushell module, jj-vet raises an error starting with `jj-vet:`
+instead of returning a status.
+
+## Output
+
+One line per verdict, then a summary:
+
+```text
+  —         itest            ‒  no Docker daemon
+  qvzowpvq  lint-docs        ‒  no file matched DOCS
+  qvzowpvq  fmt              ✓  cached
+  qvzowpvq  typecheck        ✓  4.1s
+ok — 2 passed, 2 skipped
+```
+
+The columns are the change id (or `—` for a check skipped before any revision
+was looked at), the check name, the verdict (`✓` pass, `✗` fail, `‒` skip),
+and the time taken or the reason. Lines come in this order: checks skipped by
+`requires` or `skip-if`, checks skipped by `paths`, cached passes, then checks
+that ran. A failing check's output is printed after its line; `--verbose`
+streams every check's output as it runs.
+
+## `jj-vet vet`
+
+Run a stage over a set of revisions. Spelled `jj vet` in a jj repository with
+the aliases installed.
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--stage`, `-s` | `push` | The stage to run. |
+| `--revisions`, `-r` | see below | The revset to check. |
+| `--here` | | Check the working copy as it is, with no checkout and no bootstrap. `-r` is ignored. |
+| `--fix` | | Run `jj fix` over the revisions first. Refused in a git repository whose policy has formatters. |
+| `--only` | all | Comma-separated check names. An unknown name selects nothing. |
+| `--no-cache` | | Ignore remembered passes. New passes are still recorded. |
+| `--jobs`, `-j` | `1` | Revisions checked in parallel. Above 1, check output is collected and shown at the end. |
+| `--verbose` | | Stream each check's output. |
+| `--strict` | | Fail on a check skipped by `requires` or `skip-if`, on a stage that selects no checks, and on a revset that names no revisions. |
+| `--vcs` | detected | `jj` or `git`. |
+
+Without `-r`, the revisions are your unpushed work:
+
+| Repository | Default revset |
+| --- | --- |
+| jj | `reachable(@, mutable())` |
+| git | `(remote_bookmarks()..HEAD) ~ root()` |
+
+The jj default includes `@`. When `@` is an empty commit with no description,
+a description check runs on it and fails; describe `@` or pass `-r @-` (or a
+narrower revset) to leave it out.
+
+Under `--here`, `paths` is matched against what `@` changes (in jj) or against
+what the working tree changes relative to `HEAD`, untracked files included (in
+git).
+
+Revisions are checked oldest first. All checks of a revision run, and the run
+stops at the first revision with a failure.
+
+## `jj-vet push`
+
+Run a stage over exactly what `jj git push` would publish, then publish it.
+Spelled `jj push` with the aliases installed. Only for jj repositories: in a
+git repository the `pre-push` hook is the gate.
+
+```text
+jj push [jj-vet flags] [jj git push arguments]
+```
+
+Arguments jj-vet does not recognise go to `jj git push` unchanged.
+
+| Flag | Meaning |
+| --- | --- |
+| `--no-verify` | Publish without running any check. |
+| `--no-tug` | Do not move the nearest bookmark forward. |
+| `--fix` | Run `jj fix` over `reachable(@, mutable())` before anything else. |
+| `--stage S` | Run stage `S` instead of `push`. |
+| `--only NAME` | Run only this check. Repeatable, and each value may be comma-separated. |
+| `--no-cache` | Ignore remembered passes. |
+| `--jobs N` | Revisions checked in parallel. |
+| `--verbose` | Stream each check's output. |
+| `--dry-run` | Passed to jj. Reports what would be pushed and runs no checks. |
+| `--help`, `-h` | jj-vet's help for `push`, wherever it appears. |
+
+jj-vet matches these flags literally: `--stage=ci` is not recognised and goes
+to `jj git push`, which refuses it. `push` never runs in strict mode.
+
+In order, `jj push`:
+
+1. snapshots the working copy;
+2. with `--dry-run`, hands everything to `jj git push --dry-run` and stops;
+3. moves the nearest bookmark forward, unless `--no-tug` (see below);
+4. with no `jj-vet.toml`, or with `--no-verify`, runs `jj git push` and stops;
+5. renders the policy into jj's configuration, and runs `jj fix` with `--fix`;
+6. asks `jj git push --dry-run`, with your arguments, which commits it would
+   publish;
+7. runs the stage over the commits between the remote bookmarks and those
+   targets;
+8. runs `jj git push` with your arguments if every check passed.
+
+If the dry run's output cannot be read, jj-vet says so, prints it, and checks
+`heads(remote_bookmarks()..@)` instead. Deleting a bookmark publishes no code
+and is not checked.
+
+### Tugging
+
+Before anything is resolved, `jj push` takes the nearest bookmarked commit at
+or below `@-` and moves its bookmarks forward to the newest described commit at
+or below `@`:
+
+```text
+heads(::@ & ~description(exact:""))
+```
+
+An undescribed commit on top, which `jj git push` would refuse to publish, is
+passed over. When that revset has more than one head, as under a merge with
+described commits on both sides, nothing moves and jj-vet names the candidates.
+jj refuses to move a bookmark backwards, and jj-vet does not report that
+refusal.
+
+## `jj-vet checks`
+
+```text
+jj-vet checks [stage] [--json] [--vcs jj|git]
+```
+
+The enabled checks of a stage (default `push`), with their `doc`, without
+running anything. `requires` and `skip-if` are not evaluated. `--json` prints
+one line, `[{"check": …, "doc": …}]`, which is what the plan action reads.
+
+## `jj-vet policy`
+
+```text
+jj-vet policy [file] [--json] [--vcs jj|git]
+```
+
+The policy with every default applied, and each check's cache identity.
+Given a file, it reads that file alone and needs no repository; the flake
+export uses this.
+
+## `jj-vet init`
+
+```text
+jj-vet init [--detect] [--force] [--vcs jj|git]
+```
+
+Write a commented `jj-vet.toml` at the repository root. It refuses to replace
+an existing one unless `--force` is given. With `--detect`, a hook manager
+configured in the repository becomes the first check (see
+[Autodetection](policy.md#autodetection)); when none is found, the plain
+template is written, with no message saying so.
+
+## `jj-vet install`
+
+```text
+jj-vet install [--write] [--on-path] [--format toml|nix|both] [--vcs jj|git]
+```
+
+In a jj repository, or outside any repository, prints the two jj aliases, as
+TOML for `~/.config/jj/config.toml` and as home-manager configuration. Nothing
+is written unless `--write` is given, which sets them with
+`jj config set --user`. `--write` refuses when the user configuration file is a
+symlink, as it is when a dotfile manager generates it.
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--write` | | Write the aliases into the user configuration. |
+| `--on-path` | | Make the aliases run `jj-vet` from `PATH`, not `nu` and `mod.nu` by absolute path. |
+| `--format` | `both` | `toml`, `nix` or `both`. Any other value prints nothing. |
+
+In a git repository it writes the `pre-push` and `commit-msg` hooks instead,
+into the directory `git rev-parse --git-path hooks` names, which honours
+`core.hooksPath`. A hook jj-vet wrote is replaced. If either hook exists and
+jj-vet did not write it, neither is written, and the script jj-vet would have
+written is printed for you to merge by hand. On Windows, `nu` must be on
+`PATH`, or `install` refuses. The jj-only flags are ignored.
+
+## `jj-vet completions`
+
+```text
+jj-vet completions [nushell] [--vet-alias vet] [--push-alias push]
+```
+
+Nushell `extern` declarations for the `jj vet` and `jj push` aliases, which
+Nushell otherwise sees as plain arguments to `jj`. Returned as a string, so it
+pipes into `save`. Name your aliases with the two flags if they differ. Only
+Nushell is supported.
+
+## `jj-vet doctor`
+
+```text
+jj-vet doctor [--vcs jj|git]
+```
+
+Reports the jj and Nushell versions, which version control system drives the
+repository, the checks of each stage, the formatters and bootstrap, whether
+jj's rendered configuration is in sync, the toolchain, and which programs named
+in `requires` are missing. Under jj it adds whether the aliases are installed
+and whether the repository is colocated; under git, the hooks' state and how
+many `refs/jj/keep/` refs jj has left. It lists what remains from jj-ci, the
+tool's former name. It exits 1 only when the policy cannot be read.
+
+## `jj-vet hook pre-push` and `jj-vet hook commit-msg`
+
+What the installed git hooks run; not meant to be typed.
+
+`pre-push` reads git's ref lines from standard input, so `nu` must be started
+with `--stdin`. It runs the `push` stage, not strict, over
+`<remote>..<local>` for each ref, or over `remote_bookmarks()..<local>` for a
+new branch. With no `jj-vet.toml`, it exits 0 at once.
+
+`commit-msg <file>` runs every enabled check with `input = "description"`,
+whatever its stages, on the message in `<file>`, after removing git's comment
+lines and anything below a scissors line. A skip is never a failure here.
+
+## Environment variables
+
+| Variable | Read or set | Meaning |
+| --- | --- | --- |
+| `JJ_VET_VCS` | read | `jj` or `git`: which system drives the repository. `--vcs` takes precedence. |
+| `JJ_COMMIT_ID`, `JJ_CHANGE_ID`, `JJ_WORKSPACE_ROOT` | set for checks in an isolated copy | Set by `jj run`. |
+| `JJ_VET_PLAN` | set for checks in an isolated copy | Internal: the run's plan file. |
+| `JJ_VET_ENTRY` | set by the GitHub action | The path of the action's `mod.nu`, for later steps of the job. |
+
+## Files jj-vet writes
+
+| Where | What |
+| --- | --- |
+| `.jj/jj-vet/` | the cache, bootstrap records, and the devShell environment cache |
+| `.jj/run/` | the copies `jj run` makes |
+| the file `jj config path --repo` names | the rendered block of filesets and formatters |
+| `~/.config/jj/config.toml` | the aliases, with `install --write` only |
+| `.git/jj-vet/` | in a git repository: jj-vet's own jj repository (`shadow/`) and its state |
+| `.git/hooks/pre-push`, `.git/hooks/commit-msg` | in a git repository, with `install` |
+| `refs/jj/keep/*` | in a git repository: refs jj creates for the commits it imports |

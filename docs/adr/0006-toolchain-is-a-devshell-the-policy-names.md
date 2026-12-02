@@ -1,4 +1,7 @@
-# A check's toolchain is a devShell the policy names
+---
+title: "A check's toolchain is a devShell the policy names"
+weight: 6
+---
 
 `docs/github-actions.md` kept toolchains out of the policy: the policy says what runs, the workflow says where. We reverse that for Nix alone. The policy may name one devShell of a flake, and every check then runs in that devShell's whole environment, read once per run with `nix print-dev-env --json` and reused until the flake or its lock changes. This is not a workflow DSL inside the policy, since the policy names an environment that is defined in Nix rather than listing setup steps, and it closes the cache's blind spot: a check run with the Nix toolchain carries the devShell's store path in its identity, so a lock bump invalidates exactly the passes it should. Where Nix is absent, on Windows or anywhere it is not installed, checks run from PATH as before (ADR 0001).
 

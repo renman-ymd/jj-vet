@@ -1,4 +1,7 @@
-# The policy stays TOML
+---
+title: "The policy stays TOML"
+weight: 3
+---
 
 The policy is written in TOML and in nothing else: not Nix, not Nushell. A Nix policy could not be read on Windows (ADR 0001); a Nushell policy would turn a declaration into a program that must run before anything can be known about it. TOML is read by people, by jj-vet, and by Nix itself (`builtins.fromTOML`); code has its place in a check's command (ADR 0002), not in the policy's shape.
 

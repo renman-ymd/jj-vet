@@ -1,8 +1,8 @@
 ---
+title: "Git hooks are files written for the platform"
+weight: 5
 status: accepted
 ---
-
-# Git hooks are files written for the platform
 
 `jj-vet install` writes `pre-push` and `commit-msg` hook files whose content depends on the platform: a `#!/bin/sh` launcher on Linux and macOS, and on Windows a Nushell hook starting `#!/usr/bin/nu`. Git for Windows keeps only the last segment of a `#!` line and looks it up on PATH, so it starts `nu.exe` directly, with no `sh` involved. Hook files are never versioned, so nothing is lost by writing them differently per machine.
 

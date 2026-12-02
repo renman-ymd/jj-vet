@@ -1,4 +1,7 @@
-# A command written as a string is Nushell code
+---
+title: "A command written as a string is Nushell code"
+weight: 2
+---
 
 A command in the policy (a check's `command`, `skip-if`, and `[bootstrap]`'s `command`) is either a list, run as a program with its arguments as before, or a string, run as Nushell code. The obvious choice for a string would be `sh -c`, as in Docker's shell form or a CI `run:` step; we chose Nushell because jj-ci runs natively on Windows (ADR 0001), where `sh`, `awk` and their kin are not there, while Nushell is, since jj-ci itself is written in it.
 
