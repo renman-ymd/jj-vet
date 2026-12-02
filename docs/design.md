@@ -82,10 +82,14 @@ arriving in batches at the end (jj streams a subprocess only when running one
 job at a time).
 
 **Cache.** A commit id is content-addressed, so "this commit passed this check"
-stays true while the check is unchanged — the cache key includes a hash of
-`jj-vet.toml`. Entries are marker files under `.jj/jj-vet/`. What the cache
-cannot see: an upgraded tool, or a lockfile outside your bootstrap fingerprint.
-That is what `--no-cache` and `cache = false` are for.
+stays true while the check is unchanged. Each check carries an identity: a hash
+of everything that could change its verdict — its command, scope, input and
+paths, the filesets those name, the bootstrap if it runs in an isolated copy,
+jj-vet's version, and Nushell's for a check written in Nushell. A pass is kept
+under that identity, so a comment, a new check or an edited `doc` forgets
+nothing. Entries are marker files under `.jj/jj-vet/cache/`. What the cache
+cannot see: an upgraded tool found on PATH, or a lockfile outside your bootstrap
+fingerprint. That is what `--no-cache` and `cache = false` are for.
 
 ## What this deliberately does not do
 

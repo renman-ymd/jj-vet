@@ -33,6 +33,31 @@ export def policy-cases []: nothing -> list<record> {
     }
 
     {
+      name: "a remembered pass outlives edits that cannot change its verdict"
+      run: {|ctx|
+        let log = ($ctx.dir | path join "count.log")
+        let other = ($ctx.dir | path join "other.log")
+        let body = ((header) + (counter "count" $log))
+        # The policy is read from the working copy; checking @- keeps the edits
+        # below out of the commit being checked.
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") $body)
+        jj-ok $work [new]
+
+        assert-ok (jj-vet $work [vet -r "@-"]) "the first run passes"
+        assert-eq (runs $log) 1 "having run the check"
+
+        policy $work ("# a comment\n" + $body + (counter "other" $other))
+        assert-ok (jj-vet $work [vet -r "@-"]) "a run after a comment and another check passes"
+        assert-eq (runs $log) 1 "without running the check again"
+        assert-eq (runs $other) 1 "while the new check runs"
+
+        policy $work ((header) + (counter "count" $log "scope = \"each\""))
+        assert-ok (jj-vet $work [vet -r "@-"]) "a run after the check itself changed passes"
+        assert-eq (runs $log) 2 "by running it again"
+      }
+    }
+
+    {
       name: "--only runs the named checks and no others"
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check) + (failing-check)))

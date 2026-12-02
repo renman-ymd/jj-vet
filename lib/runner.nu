@@ -14,8 +14,8 @@ export def execute [
   self_cmd: list<string> # how to re-invoke jj-vet inside jj run
   opts: record # { no_cache, only, verbose, here, jobs, strict }
 ]: nothing -> int {
-  let cache_dir = (cache dir $repo.jj_root $cfg.hash)
-  cache prune $repo.jj_root $cfg.hash
+  let cache_dir = (cache dir $repo.jj_root)
+  cache prune $cache_dir $cfg.checks
 
   let p = (plan build $cfg $stage $revs $tips $range $cache_dir $opts.only $opts.no_cache)
 
@@ -67,7 +67,7 @@ export def execute [
       let r = (exec run-one $argv $repo.root $stdin $opts.verbose)
       verdict $e.change $e.check $r.status (exec fmt-duration $r.seconds)
       if $r.status == "fail" and ($r.output | is-not-empty) { print $r.output }
-      if $r.status == "pass" and $check.cache { cache store $cache_dir $e.commit $e.check }
+      if $r.status == "pass" and $check.cache { cache store $cache_dir $check $e.commit }
       $results = ($results | append { check: $e.check, status: $r.status })
       if $r.status == "fail" { $broke = true }
     }
@@ -78,7 +78,7 @@ export def execute [
     return (summary $results)
   }
 
-  let scratch = (cache dir $repo.jj_root $cfg.hash | path join "runs" (random chars --length 8))
+  let scratch = ($repo.jj_root | path join ".jj" "jj-vet" "runs" (random chars --length 8))
   mkdir ($scratch | path join "results")
 
   let plan_file = ($scratch | path join "plan.json")
@@ -101,6 +101,7 @@ export def execute [
               argv: (exec argv-for $check $e.files)
               stdin: (if $check.input == "description" { jj description $e.commit } else { null })
               cache: $check.cache
+              identity: $check.identity
             }
           })
         }
@@ -177,7 +178,9 @@ export def revision []: nothing -> int {
     let r = (exec run-one $e.argv $env.PWD $e.stdin $plan.verbose)
     verdict $e.change $e.check $r.status (exec fmt-duration $r.seconds)
     if $r.status == "fail" and ($r.output | is-not-empty) { print $r.output }
-    if $r.status == "pass" and $e.cache { cache store $plan.cache_dir $commit $e.check }
+    if $r.status == "pass" and $e.cache {
+      cache store $plan.cache_dir { name: $e.check, identity: $e.identity } $commit
+    }
     $results = ($results | append { check: $e.check, status: $r.status })
     if $r.status == "fail" { $failed = true }
   }

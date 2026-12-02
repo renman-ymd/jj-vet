@@ -4,6 +4,7 @@
 
 use log.nu [warn]
 use detect.nu
+use version.nu [VERSION]
 
 export const FILE = "jj-vet.toml"
 export const FORMAT_KEYS = [command patterns enabled line-range-arg run-tool-if-zero-line-ranges]
@@ -50,16 +51,68 @@ export def read [file: string]: nothing -> record {
     $declared
   })
 
+  let filesets = ($doc | get -o filesets | default {})
+  let bootstrap = (normalize-bootstrap ($doc | get -o bootstrap) $file)
   {
     path: $file
     hash: ($raw | hash sha256 | str substring 0..15)
     version: $version
     autodetect: $autodetect
-    filesets: ($doc | get -o filesets | default {})
-    bootstrap: (normalize-bootstrap ($doc | get -o bootstrap) $file)
+    filesets: $filesets
+    bootstrap: $bootstrap
     format: (normalize-format ($doc | get -o format | default {}) $file)
-    checks: (normalize-checks $source $file)
+    checks: (
+      normalize-checks $source $file
+      | each { |c| $c | insert identity (identity $c $filesets $bootstrap) }
+    )
   }
+}
+
+# Whether a command runs under the nu running jj-vet.
+export def runs-nu [command: any]: nothing -> bool {
+  if ($command | describe) == "string" { return true }
+  $command | first | str ends-with ".nu"
+}
+
+# What a cached pass depends on, apart from the commit: whatever would change
+# the verdict if it changed. `doc`, `stages`, `enabled`, `requires` and the skip
+# rules decide whether a check runs, never what it finds, so they are left out,
+# and so is every fileset the check does not name.
+def identity [c: record, filesets: record, bootstrap: any]: nothing -> string {
+  {
+    command: $c.command
+    scope: $c.scope
+    input: $c.input
+    workspace: $c.workspace
+    paths: $c.paths
+    pass-files: $c.pass-files
+    filesets: (referenced $c.paths $filesets)
+    bootstrap: (if $c.workspace { null } else { $bootstrap })
+    jj-vet: $VERSION
+    nushell: (if (runs-nu $c.command) { version | get version } else { null })
+  }
+  | to json --raw
+  | hash sha256
+  | str substring 0..15
+}
+
+# The aliases some fileset expressions name, and those they name in turn.
+# Matched by word, which can only include too many, never too few.
+def referenced [paths: list<string>, filesets: record]: nothing -> record {
+  mut found = {}
+  mut todo = $paths
+  while ($todo | is-not-empty) {
+    let text = ($todo | str join " ")
+    $todo = []
+    for name in ($filesets | columns) {
+      if ($name not-in $found) and ($text =~ ('\b' + $name + '\b')) {
+        let body = ($filesets | get $name)
+        $found = ($found | insert $name $body)
+        $todo = ($todo | append $body)
+      }
+    }
+  }
+  $found
 }
 
 def normalize-bootstrap [table: any, file: string]: nothing -> any {

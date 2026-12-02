@@ -59,7 +59,7 @@ export def build [
       }
 
       let cached = (
-        (not $no_cache) and $c.cache and (cache hit $cache_dir $r.commit $c.name)
+        (not $no_cache) and $c.cache and (cache hit $cache_dir $c $r.commit)
       )
       $entries = ($entries | append {
         commit: $r.commit, change: $r.change, check: $c.name,
