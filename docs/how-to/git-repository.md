@@ -83,9 +83,9 @@ explains why the hooks are written this way.
 ## What works differently under git
 
 `jj push` and `jj vet --fix` are jj features. In a git repository, `git push`
-is the publication and the hook gates it. `--fix` is refused when the policy
-declares formatters, because the commits `jj fix` rewrote would exist only in
-jj-vet's own repository, and no branch of yours would move.
+is the publication and the hook gates it. `--fix` is refused, because the
+commits `jj fix` rewrote would exist only in jj-vet's own repository, and no
+branch of yours would move.
 
 `jj-vet vet` checks `(remote_bookmarks()..HEAD) ~ root()` by default: your
 commits that no remote branch contains. `jj-vet vet --here` checks the working

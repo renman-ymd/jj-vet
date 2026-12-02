@@ -79,6 +79,10 @@ export def shared-cases []: nothing -> list<record> {
         assert-in "--fix rewrites the commits it formats" $r.out "saying why it cannot run here"
         (assert-in "drive this repository with jj" $r.out
           "and what to do instead")
+
+        policy $work ((header) + (passing-check))
+        git-commit $work "feat: no formatter" {}
+        assert-fails (jj-vet $work [vet --fix]) "and with no formatter to run, too"
       }
     }
   ]

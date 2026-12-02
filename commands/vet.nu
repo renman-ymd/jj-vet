@@ -22,6 +22,7 @@ export def invoke [
   strict: bool
 ]: nothing -> int {
   let repo = (vcs detect $backend)
+  if $fix { vcs require-fix $repo }
   cd $repo.jj_root
   vcs sync $repo
 
@@ -45,7 +46,6 @@ export def invoke [
 
   # Before resolving revisions: jj fix rewrites the commits it touches.
   if $fix and ($cfg.format | columns | is-not-empty) {
-    vcs require-fix $repo
     title "jj fix"
     if not (jj fix $revset) { return 1 }
   }

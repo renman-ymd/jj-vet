@@ -61,7 +61,7 @@ the aliases installed.
 | `--stage`, `-s` | `push` | The stage to run. |
 | `--revisions`, `-r` | see below | The revset to check. |
 | `--here` | | Check the working copy as it is, with no checkout and no bootstrap. `-r` is ignored. |
-| `--fix` | | Run `jj fix` over the revisions first. Refused in a git repository whose policy has formatters. |
+| `--fix` | | Run `jj fix` over the revisions first. Refused in a git repository. |
 | `--only` | all | Comma-separated check names. An unknown name selects nothing. |
 | `--no-cache` | | Ignore remembered passes. New passes are still recorded. |
 | `--jobs`, `-j` | `1` | Revisions checked in parallel. Above 1, check output is collected and shown at the end. |
