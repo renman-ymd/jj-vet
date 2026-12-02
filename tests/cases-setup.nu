@@ -215,6 +215,30 @@ stages = ["push", "ci"]
         assert-in "jj-vet ships nushell only" $other.out "saying why"
       }
     }
+
+    {
+      name: "doctor names what jj-ci left behind, and its rendered block stops a run"
+      run: {|ctx|
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check)))
+        (header) + (passing-check) | save --force --raw ($work | path join ".jj-ci.toml")
+        mkdir ($work | path join ".jj" "jj-ci" "v1")
+
+        let config = (jj-ok $work [config path --repo] | str trim)
+        mkdir ($config | path dirname)
+        ("# >>> jj-ci managed — generated from .jj-ci.toml >>>\n"
+          + "fileset-aliases.OLD = \"all()\"\n# <<< jj-ci managed <<<\n")
+        | save --force --raw $config
+
+        let doctor = (jj-vet $work [doctor])
+        assert-in ".jj-ci.toml" $doctor.out "doctor names the policy under its old name"
+        assert-in (".jj" | path join "jj-ci") $doctor.out "and the old state directory"
+        assert-in "# <<< jj-ci managed <<<" $doctor.out "and which lines of the rendered block to delete"
+
+        let r = (jj-vet $work [vet])
+        assert-fails $r "a run refuses the old block rather than adding a colliding one"
+        assert-in "jj-ci, jj-vet's former name" $r.out "and says whose block it is"
+      }
+    }
   ]
 }
 

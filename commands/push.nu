@@ -6,6 +6,7 @@ use $"($LIB)/vcs.nu"
 use $"($LIB)/config.nu"
 use $"($LIB)/render.nu"
 use $"($LIB)/runner.nu"
+use $"($LIB)/legacy.nu"
 
 const OWN_FLAGS = [--no-verify --no-tug --fix --no-cache --verbose]
 const OWN_VALUE_FLAGS = [--stage --only --jobs]
@@ -34,6 +35,8 @@ export def invoke [self_cmd: list<string>, rest: list<string>]: nothing -> int {
 
   let file = (config find $repo.root)
   if $file == null {
+    let hint = (legacy policy-hint $repo.root)
+    if ($hint | is-not-empty) { warn $"nothing checked: no jj-vet.toml($hint)" }
     return (push-now $args.passthru)
   }
 

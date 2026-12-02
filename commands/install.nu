@@ -7,6 +7,7 @@ const LIB = path self "../lib"
 use $"($LIB)/log.nu" *
 use $"($LIB)/git.nu"
 use $"($LIB)/vcs.nu"
+use $"($LIB)/legacy.nu"
 
 const HOOKS = ["pre-push" "commit-msg"]
 const MARKER = "# jj-vet — written by `jj-vet install`."
@@ -110,10 +111,12 @@ def sh-quote [value: string]: nothing -> string {
   "'" + ($value | str replace --all "'" "'\\''") + "'"
 }
 
-# Only a hook carrying the line this writes: a husky hook that happens to
-# mention jj-vet is still someone else's.
+# Only a hook carrying the line this writes, or the one jj-ci wrote under its
+# former name: a husky hook that happens to mention jj-vet is still someone
+# else's.
 def ours [path: string]: nothing -> bool {
-  (open --raw $path) | str contains $MARKER
+  let body = (open --raw $path)
+  ($body | str contains $MARKER) or ($body | str contains $legacy.HOOK_MARKER)
 }
 
 def toml-block [cmd: string]: nothing -> string {

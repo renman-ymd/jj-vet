@@ -9,3 +9,4 @@ export use plan.nu
 export use exec.nu
 export use runner.nu
 export use detect.nu
+export use legacy.nu

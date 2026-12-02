@@ -1,5 +1,6 @@
 use log.nu [info, warn]
 use jj.nu
+use legacy.nu
 
 const BEGIN = "# >>> jj-vet managed — generated from jj-vet.toml >>>"
 const END = "# <<< jj-vet managed <<<"
@@ -46,6 +47,9 @@ export def ensure [cfg: record]: nothing -> bool {
   let wanted = (block $cfg)
   let dest = (jj repo-config-path)
   let current = (if ($dest | path exists) { open --raw $dest } else { "" })
+  if ($current | str contains $legacy.BLOCK_BEGIN) {
+    error make { msg: (legacy block-message $dest) }
+  }
 
   let existing = (extract $current)
   if $existing == $wanted { return false }

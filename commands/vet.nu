@@ -6,6 +6,7 @@ use $"($LIB)/vcs.nu"
 use $"($LIB)/config.nu"
 use $"($LIB)/render.nu"
 use $"($LIB)/runner.nu"
+use $"($LIB)/legacy.nu"
 
 export def invoke [
   self_cmd: list<string>
@@ -26,7 +27,7 @@ export def invoke [
 
   let file = (config find $repo.root)
   if $file == null {
-    err $"no jj-vet.toml in ($repo.root) — run `jj-vet init` to create one"
+    err $"no jj-vet.toml in ($repo.root) — run `jj-vet init` to create one(legacy policy-hint $repo.root)"
     return 1
   }
   let cfg = (config load $repo.root)

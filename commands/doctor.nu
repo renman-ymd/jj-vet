@@ -6,6 +6,7 @@ use $"($LIB)/vcs.nu"
 use $"($LIB)/config.nu"
 use $"($LIB)/render.nu"
 use $"($LIB)/detect.nu"
+use $"($LIB)/legacy.nu"
 
 const HOOKS = ["pre-push" "commit-msg"]
 
@@ -42,6 +43,12 @@ export def invoke [bin: string, backend: string]: nothing -> int {
     for name in $HOOKS { line $"hook ($name)" (hook-state $repo $name) }
   }
 
+  let code = (policy-report $repo)
+  leftovers $repo
+  $code
+}
+
+def policy-report [repo: record]: nothing -> int {
   let file = (config find $repo.root)
   if $file == null {
     line "policy" (
@@ -120,6 +127,20 @@ def hook-state [repo: record, name: string]: nothing -> string {
     $path
   } else {
     $"($path) — points at ($stale | str join ', '), which has moved; run `jj-vet install`"
+  }
+}
+
+def leftovers [repo: record]: nothing -> nothing {
+  cd $repo.jj_root
+  let hooks = (if $repo.backend == "git" { git hooks-dir $repo.root $repo.git_dir } else { null })
+  let found = (legacy find $repo $hooks)
+  if ($found | is-empty) { return }
+
+  print ""
+  title "left by jj-ci, jj-vet's former name"
+  for f in $found {
+    line $f.what $f.where
+    info $f.fix
   }
 }
 
