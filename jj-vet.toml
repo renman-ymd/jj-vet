@@ -14,7 +14,8 @@
 
 [jj-vet]
 version = 1
-# shellcheck, from the flake's devShell where Nix is; from PATH where it is not.
+# shellcheck and Hugo, from the flake's devShell where Nix is; from PATH where
+# it is not.
 toolchain = ".#ci"
 
 [filesets]
@@ -23,6 +24,7 @@ TOML = 'root-glob:"**/*.toml"'
 YAML = 'root-glob:"**/*.{yml,yaml}"'
 SHELL = 'root-glob:"action/*.sh"'
 EXAMPLES = 'root-glob:"examples/**" | root-file:"scripts/check-examples.nu"'
+SITE = 'root-glob:"docs/**" | root-glob:"site/**" | root-glob:"examples/**" | root-file:"hugo.yaml" | root-file:"nix/hugo-themes.nix" | root-file:"scripts/check-site.nu"'
 
 # Conventional Commits, one line, at most 100 characters. Written inline
 # because it fits; anything longer belongs in scripts/, as a .nu script.
@@ -105,6 +107,21 @@ stages = ["push", "ci"]
 [checks.docs]
 command = ["scripts/check-links.nu"]
 stages = ["push", "ci"]
+
+# The published site: the same pages, built by Hugo with the Hextra theme. It
+# catches what check-links cannot, a link that works on GitHub and not on the
+# site. Hugo comes from the devShell, and Hextra only from there, through
+# HUGO_THEMESDIR, so a Hugo on PATH alone is not enough. Only "ci": the build
+# downloads Hextra's search library, which a push should not wait on, and the
+# flake export leaves it out for the same reason.
+[checks.site]
+command = ["scripts/check-site.nu"]
+paths = ["SITE"]
+pass-files = false
+requires = ["hugo"]
+skip-if = 'if ($env.HUGO_THEMESDIR? | is-not-empty) { exit 1 }'
+skip-reason = "no HUGO_THEMESDIR: Hextra comes from the ci devShell"
+stages = ["ci"]
 
 # Every example loads through jj-vet's own reader. A TOML parser alone, which
 # is all the `toml` check above is, accepts a policy jj-vet refuses.

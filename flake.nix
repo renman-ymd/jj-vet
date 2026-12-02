@@ -77,12 +77,17 @@
         )
         # jj-vet.toml's own ci stage, through the export it offers everyone
         # else. Its `tests` check is the suite, already a check per group above.
+        # `site` is left out because Hextra downloads its search library while
+        # Hugo builds, and a sandboxed build has no network.
         // lib.mapAttrs' (name: lib.nameValuePair "vet-${name}") (
           self.lib.checks {
             pkgs = nixpkgs.legacyPackages.${system};
             src = self.lib.source ./.;
             toolchain = self.devShells.${system}.ci;
-            exclude = [ "tests" ];
+            exclude = [
+              "tests"
+              "site"
+            ];
           }
         )
       );

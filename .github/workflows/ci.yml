@@ -19,9 +19,10 @@ jobs:
   # actions/checkout fetches one commit unless told otherwise, and that is the
   # right amount here: these checks judge a tree, not a history.
   #
-  # shellcheck lints the action's bash scripts, the same files on every
-  # platform. It comes from the policy's devShell, so the runners Nix cannot be
-  # installed on, Windows and Intel macOS, run the rest of the stage.
+  # shellcheck lints the action's bash scripts, and `site` builds the
+  # documentation: the same files on every platform. Both come from the
+  # policy's devShell, so the runners Nix cannot be installed on, Windows and
+  # Intel macOS, run the rest of the stage.
   checks:
     name: checks (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
