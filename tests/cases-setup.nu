@@ -121,17 +121,18 @@ stages = ["push", "ci"]
       name: "install prints the jj aliases and writes nothing"
       run: {|ctx|
         let work = (jj-repo ($ctx.dir | path join "repo"))
-        let entry = (self-cmd | last | path dirname | path join "bin" "jj-vet")
+        let push = (["util" "exec" "--"] ++ (self-cmd) ++ ["push"])
 
         let both = (jj-vet $work [install])
         assert-ok $both "install passes"
-        (assert-in $'vet = ["util", "exec", "--", "($entry)", "vet"]' $both.out
-          "the TOML block names jj-vet by absolute path")
-        (assert-in $'push = [ "util" "exec" "--" "($entry)" "push" ];' $both.out
-          "and so does the home-manager one")
+        (assert-in $"push = [ ($push | each { |a| $'"($a)"' } | str join ' ') ];" $both.out
+          "the home-manager block names nu and mod.nu by absolute path")
 
         let toml = (jj-vet $work [install --format toml])
-        assert-in "[aliases]" $toml.out "--format toml prints the TOML block"
+        let aliases = ($toml.out | from toml | get aliases)
+        (assert-eq $aliases.vet (["util" "exec" "--"] ++ (self-cmd) ++ ["vet"])
+          "--format toml prints TOML whose vet alias runs nu on mod.nu")
+        assert-eq $aliases.push $push "and so does its push alias"
         assert-not-in "home-manager" $toml.out "alone"
 
         let nix = (jj-vet $work [install --format nix])
@@ -139,7 +140,7 @@ stages = ["push", "ci"]
         assert-not-in "[aliases]" $nix.out "alone"
 
         let bare = (jj-vet $work [install --format toml --on-path])
-        (assert-in 'vet = ["util", "exec", "--", "jj-vet", "vet"]' $bare.out
+        (assert-eq ($bare.out | from toml | get aliases.vet) ["util" "exec" "--" "jj-vet" "vet"]
           "--on-path names it the way PATH would find it")
 
         (assert-in "not installed" (doctor-field (jj-vet $work [doctor]).out "alias jj vet")

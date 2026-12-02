@@ -96,7 +96,7 @@ export def install [
   --vcs: string = "" # force jj or git, instead of reading the repository
 ]: nothing -> nothing {
   raise (
-    commands install invoke ($ROOT | path join "bin" "jj-vet") (self-cmd) $format $on_path $write $vcs
+    commands install invoke (self-cmd) $format $on_path $write $vcs
   ) "not installed"
 }
 
@@ -114,7 +114,7 @@ export def doctor [
   --vcs: string = "" # force jj or git, instead of reading the repository
 ]: nothing -> nothing {
   raise (
-    commands doctor invoke ($ROOT | path join "bin" "jj-vet") $vcs
+    commands doctor invoke $SELF $vcs
   ) "this repository has a problem"
 }
 

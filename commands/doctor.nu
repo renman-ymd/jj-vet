@@ -12,12 +12,12 @@ use $"($LIB)/tools.nu" [JJ]
 
 const HOOKS = ["pre-push" "commit-msg"]
 
-export def invoke [bin: string, backend: string]: nothing -> int {
+export def invoke [entry: string, backend: string]: nothing -> int {
   title "environment"
   line "jj" (jj version)
-  line "nushell" $"nu (version | get version)"
-  line "jj-vet" $bin
-  line "on PATH" (if (which jj-vet | is-not-empty) { "yes" } else { "no — aliases need the absolute path" })
+  line "nushell" $"nu (version | get version) at ($nu.current-exe)"
+  line "jj-vet" $entry
+  line "on PATH" (if (which jj-vet | is-not-empty) { "yes" } else { "no — aliases and hooks name nu and mod.nu instead" })
 
   let repo = (try { vcs detect $backend } catch { null })
   if $repo == null {
