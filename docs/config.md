@@ -39,14 +39,14 @@ crate](../examples/rust.jj-vet.toml).
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `command` | required | argv. `$files` marks where matched paths go; otherwise they are appended |
+| `command` | required | Nushell code (a string), or a program and its arguments (a list). See [Commands](#commands) |
 | `stages` | `["push"]` | `push` (the gate), `ci` (`jj vet --stage ci`), or any name you invent |
 | `scope` | `"tip"` | `tip`: the commit being published. `each`: every published commit |
 | `input` | `"files"` | `description`: the commit description arrives on stdin; no checkout unless `workspace = false` |
 | `paths` | `[]` | filesets; the check is skipped when the revision changed nothing matching |
-| `pass-files` | `true` | append the matched paths to `command` (`false` = use `paths` only to decide) |
+| `pass-files` | `true` | hand the matched paths to a list `command` (`false` = use `paths` only to decide) |
 | `requires` | `[]` | binary names; the check is skipped, with a reason, when one is not on `PATH` |
-| `skip-if` | `[]` | argv; exit 0 means skip |
+| `skip-if` | none | a command, as for `command`; exit 0 means skip |
 | `skip-reason` | `"skip-if matched"` | what the skipped line says |
 | `cache` | `true` | remember that this commit passed this check |
 | `workspace` | `false` (`true` for `input = "description"`) | run in the real working copy instead of an isolated one |
@@ -62,6 +62,39 @@ unvalidated.
 a single revision, `each` and `tip` do the same work — which is why a
 `scope = "each"` check costs nothing in a CI job that checks one commit. See
 [github-actions.md](./github-actions.md).
+
+## Commands
+
+A check's `command`, its `skip-if`, and `[bootstrap]`'s `command` take one of
+two forms.
+
+**A string is Nushell code**, run by the same `nu` that runs jj-vet, without
+your Nushell configuration. The matched paths are in `$files`, and a
+description check finds the description in `$in`:
+
+```toml
+[checks.todo]
+command = "rg --fixed-strings TODO ...$files"
+paths = ["SRC"]
+
+[checks.subject]
+command = "if ($in | lines | first | str length) > 72 { error make { msg: 'subject over 72' } }"
+input = "description"
+```
+
+The code fails the check by exiting non-zero, by raising an error, or by an
+external command failing. It needs no `requires = ["nu"]`, and it runs the same
+on Windows, where `sh` and `awk` are not there to be called.
+
+**A list is a program and its arguments.** The matched paths are appended, or
+put where a `"$files"` element stands, unless `pass-files = false`. A list whose
+program is a `.nu` file runs under jj-vet's `nu` too: `["scripts/links.nu"]`
+needs no shebang and no executable bit, and its `def main [...files]` receives
+the matched paths.
+
+Nushell makes no promise of stability between minor versions, so Nushell code in
+a policy can break when the Nushell running jj-vet is upgraded; a check's cached
+passes are forgotten when it is.
 
 ## Stages
 

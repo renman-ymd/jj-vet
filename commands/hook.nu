@@ -11,8 +11,7 @@ use $"($LIB)/vcs.nu"
 use $"($LIB)/policy.nu"
 use $"($LIB)/render.nu"
 use $"($LIB)/runner.nu"
-use $"($LIB)/plan.nu"
-use $"($LIB)/exec.nu"
+use $"($LIB)/toolchain.nu"
 
 export def pre-push [self_cmd: list<string>, stdin_text: string]: nothing -> int {
   # Before anything is prepared: a branch without a policy is one jj-vet has
@@ -62,12 +61,8 @@ export def commit-msg [path: string]: nothing -> int {
   let root = (vcs workspace-root "git")
   if (policy find $root) == null { return 0 }
 
-  let checks = (
-    policy load $root
-    | get checks
-    | where enabled
-    | where input == "description"
-  )
+  let cfg = (policy load $root)
+  let checks = ($cfg.checks | where enabled | where input == "description")
   if ($checks | is-empty) { return 0 }
 
   if not ($path | path exists) {
@@ -77,16 +72,17 @@ export def commit-msg [path: string]: nothing -> int {
   let message = (message-of $root $path)
 
   title "commit message"
+  let tc = (toolchain resolve $cfg $root (git common-dir | path join "jj-vet") false)
   mut results = []
   for c in $checks {
-    let status = (plan environment-status $c)
+    let status = (toolchain status $c $tc)
     if $status.status != "ok" {
       verdict "—" $c.name "skip" $status.reason
       $results = ($results | append { check: $c.name, status: "skip" })
       continue
     }
-    let r = (exec run-one $c.command $root $message false)
-    verdict "—" $c.name $r.status (exec fmt-duration $r.seconds)
+    let r = (toolchain spawn (toolchain argv $c.command [] $c.pass-files true) $root $message false $tc)
+    verdict "—" $c.name $r.status (fmt-duration $r.seconds)
     if $r.status == "fail" and ($r.output | is-not-empty) { print $r.output }
     $results = ($results | append { check: $c.name, status: $r.status })
   }

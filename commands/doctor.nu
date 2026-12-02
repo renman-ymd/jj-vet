@@ -7,6 +7,7 @@ use $"($LIB)/policy.nu"
 use $"($LIB)/render.nu"
 use $"($LIB)/detect.nu"
 use $"($LIB)/legacy.nu"
+use $"($LIB)/toolchain.nu"
 
 const HOOKS = ["pre-push" "commit-msg"]
 
@@ -89,19 +90,15 @@ def policy-report [repo: record]: nothing -> int {
     }
   )
   line "bootstrap" (
-    if $cfg.bootstrap == null { "none" } else { $cfg.bootstrap.command | str join " " }
+    if $cfg.bootstrap == null { "none" } else { command-text $cfg.bootstrap.command }
   )
 
   cd $repo.jj_root
   let rendered = (try { render ensure $cfg; "in sync" } catch { |e| $e.msg })
   line "repo config" $rendered
 
-  let missing = (
-    $cfg.checks
-    | each { |c| $c.requires | where { |b| which $b | is-empty } }
-    | flatten
-    | uniq
-  )
+  let tc = (toolchain resolve $cfg $repo.root ($repo.jj_root | path join ".jj" "jj-vet") false)
+  let missing = ($cfg.checks | each { |c| toolchain missing $c $tc } | flatten | uniq)
   line "missing tools" (if ($missing | is-empty) { "none" } else { $missing | str join ", " })
   0
 }
@@ -128,6 +125,10 @@ def hook-state [repo: record, name: string]: nothing -> string {
   } else {
     $"($path) — points at ($stale | str join ', '), which has moved; run `jj-vet install`"
   }
+}
+
+def command-text [command: any]: nothing -> string {
+  if ($command | describe) == "string" { $command | str trim } else { $command | str join " " }
 }
 
 def leftovers [repo: record]: nothing -> nothing {

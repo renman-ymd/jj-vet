@@ -6,7 +6,8 @@ export use policy.nu
 export use render.nu
 export use cache.nu
 export use plan.nu
-export use exec.nu
+export use toolchain.nu
+export use version.nu
 export use runner.nu
 export use detect.nu
 export use legacy.nu

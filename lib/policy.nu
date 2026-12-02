@@ -137,7 +137,7 @@ def normalize-format [table: record, file: string]: nothing -> record {
         error make { msg: $"($file): format.($name) has no patterns, so it would never run" }
       }
       $acc | insert $name {
-        command: (expect-command ($tool | get -o command) $file $"format.($name)")
+        command: (expect-command ($tool | get -o command) $file $"format.($name)" --list-only)
         patterns: $patterns
         enabled: ($tool | get -o enabled | default true)
         line-range-arg: ($tool | get -o line-range-arg)
@@ -166,6 +166,7 @@ def normalize-checks [table: record, file: string]: nothing -> table {
         error make { msg: $"($file): checks.($name).scope must be \"tip\" or \"each\"" }
       }
 
+      let skip_if = ($c | get -o skip-if)
       $acc | append {
         name: $name
         command: (expect-command ($c | get -o command) $file $"checks.($name)")
@@ -177,7 +178,9 @@ def normalize-checks [table: record, file: string]: nothing -> table {
         paths: ($c | get -o paths | default [])
         pass-files: ($c | get -o pass-files | default true)
         requires: ($c | get -o requires | default [])
-        skip-if: ($c | get -o skip-if | default [])
+        skip-if: (if ($skip_if | is-empty) { null } else {
+          expect-command $skip_if $file $"checks.($name).skip-if"
+        })
         skip-reason: ($c | get -o skip-reason | default "skip-if matched")
         enabled: ($c | get -o enabled | default true)
         cache: ($c | get -o cache | default true)
@@ -186,12 +189,26 @@ def normalize-checks [table: record, file: string]: nothing -> table {
     }
 }
 
-def expect-command [value: any, file: string, where: string]: nothing -> list<string> {
+# A string is Nushell code; a list is a program and its arguments. A formatter
+# is jj's own `fix.tools` entry, which jj runs itself, so it stays a list.
+def expect-command [value: any, file: string, where: string, --list-only]: nothing -> any {
   if $value == null {
     error make { msg: $"($file): ($where) has no command" }
   }
-  if ($value | describe | str starts-with "list") == false {
-    error make { msg: $"($file): ($where).command must be a list of strings, e.g. [\"bun\", \"run\", \"test\"]" }
+  let kind = ($value | describe)
+  if $kind == "string" and not $list_only {
+    if ($value | str trim | is-empty) {
+      error make { msg: $"($file): ($where).command is empty" }
+    }
+    return $value
+  }
+  if not ($kind | str starts-with "list") {
+    let expected = (if $list_only {
+      "a list of strings, e.g. [\"prettier\", \"--stdin-filepath=$path\"]"
+    } else {
+      "Nushell code (a string), or a program and its arguments (a list of strings)"
+    })
+    error make { msg: $"($file): ($where).command must be ($expected)" }
   }
   if ($value | is-empty) {
     error make { msg: $"($file): ($where).command is empty" }

@@ -58,6 +58,58 @@ export def policy-cases []: nothing -> list<record> {
     }
 
     {
+      name: "a command written as a string is Nushell code, given $files and $in"
+      run: {|ctx|
+        let files = ($ctx.dir | path join "files.log")
+        let message = ($ctx.dir | path join "message.log")
+        let body = ((header) + r#'
+[filesets]
+WATCHED = 'root-glob:"src/**"'
+
+[checks.listed]
+command = "$files | str join '\n' | save --force '@FILES@'"
+paths = ["WATCHED"]
+cache = false
+
+[checks.described]
+command = "$in | save --force '@MESSAGE@'"
+input = "description"
+cache = false
+'#
+          | str replace "@FILES@" $files | str replace "@MESSAGE@" $message)
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") $body)
+        write-files $work { "src/a.txt": "a\n", "src/b.txt": "b\n", "other.txt": "o\n" }
+
+        assert-ok (jj-vet $work [vet]) "both checks pass"
+        (assert-eq (open --raw $files | lines | each { |l| $l | path split | last } | sort) ["a.txt" "b.txt"]
+          "$files holds the matched paths")
+        assert-eq (open --raw $message | str trim) "feat: policy" "and $in the description"
+      }
+    }
+
+    {
+      name: "a .nu script runs under jj-vet's own nu, with the matched paths as arguments"
+      run: {|ctx|
+        let log = ($ctx.dir | path join "script.log")
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + r#'
+[filesets]
+SCRIPTS = 'root-glob:"scripts/**"'
+
+[checks.script]
+command = ["scripts/count.nu"]
+paths = ["SCRIPTS"]
+cache = false
+'#))
+        write-files $work {
+          "scripts/count.nu": ("def main [...files: string] { $files | length | save --force '" + $log + "' }\n")
+        }
+
+        assert-ok (jj-vet $work [vet]) "the script passes, with no shebang or executable bit"
+        assert-eq (open --raw $log | into int) 1 "and was handed the file it is in"
+      }
+    }
+
+    {
       name: "--only runs the named checks and no others"
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check) + (failing-check)))
@@ -181,7 +233,8 @@ stages = ["ci"]
           { body: "[checks.fine]\ncommand = [\"true\"]\nbogus = 1\n", says: "unknown key(s) in checks.fine: bogus" }
           { body: "[nonsense]\nkey = 1\n", says: "unknown key(s) in top level: nonsense" }
           { body: "[checks.fine]\nstages = [\"push\"]\n", says: "checks.fine has no command" }
-          { body: "[checks.fine]\ncommand = \"true\"\n", says: "checks.fine.command must be a list of strings" }
+          { body: "[checks.fine]\ncommand = 3\n", says: "checks.fine.command must be Nushell code (a string), or a program" }
+          { body: "[format.tidy]\ncommand = \"tidy\"\npatterns = [\"all()\"]\n", says: "format.tidy.command must be a list of strings" }
           { body: "[checks.fine]\ncommand = [\"true\"]\nscope = \"all\"\n", says: "checks.fine.scope must be" }
           { body: "[checks.fine]\ncommand = [\"true\"]\ninput = \"diff\"\n", says: "checks.fine.input must be" }
           { body: "[format.tidy]\ncommand = [\"true\"]\n", says: "format.tidy has no patterns" }
