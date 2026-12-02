@@ -8,7 +8,7 @@ const SELF = (path self | path expand)
 use $"($ROOT)/commands"
 use $"($ROOT)/lib/log.nu" [err]
 use $"($ROOT)/lib/runner.nu"
-use $"($ROOT)/lib/version.nu" [require-nushell]
+use $"($ROOT)/lib/version.nu" [require-nushell require-jj]
 
 def self-cmd []: nothing -> list<string> {
   [$nu.current-exe "--no-config-file" $SELF]
@@ -45,6 +45,7 @@ export def vet [
   --vcs: string = "" # force jj or git, instead of reading the repository
 ]: nothing -> nothing {
   require-nushell
+  require-jj
   raise (
     commands vet invoke (self-cmd) $vcs $stage $revisions $here $fix $no_cache (
       $only | split row "," | where { |s| ($s | str trim) != "" }
@@ -81,6 +82,7 @@ export def --wrapped push [...rest: string]: nothing -> nothing {
     return
   }
   require-nushell
+  require-jj
   raise (commands push invoke (self-cmd) $rest) "push aborted"
 }
 
@@ -139,6 +141,7 @@ export def "hook pre-push" []: [nothing -> nothing, string -> nothing] {
         + " run `jj-vet install` to write it again")
     }
   }
+  require-jj
   raise (commands hook pre-push (self-cmd) $refs) "push aborted"
 }
 

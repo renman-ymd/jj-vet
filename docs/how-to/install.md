@@ -9,7 +9,8 @@ compile, and nothing to put on `PATH` unless you want to.
 ## Requirements
 
 - jj 0.44 or later, for `jj run --ignore-changes` and `--passthrough`. jj is
-  needed as a program even in a git repository.
+  needed as a program even in a git repository. `vet`, `push` and the
+  `pre-push` hook refuse an older one before running anything.
 - Nushell 0.115 or later. jj-vet refuses an older one as it starts. The floor
   follows the three latest minor releases of Nushell, so it rises as Nushell
   releases.
@@ -17,10 +18,6 @@ compile, and nothing to put on `PATH` unless you want to.
 
 CI runs the test suite on each operating system against every jj minor release
 from 0.44 and every Nushell minor release from 0.115, up to the latest.
-
-Run from a clone, jj-vet does not check the jj version itself; an older jj
-fails at the first `jj run` flag it does not know. The Nix package and the
-GitHub action do check it.
 
 ## From a clone
 

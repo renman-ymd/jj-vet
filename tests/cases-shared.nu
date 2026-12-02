@@ -85,6 +85,33 @@ export def shared-cases []: nothing -> list<record> {
         assert-fails (jj-vet $work [vet --fix]) "and with no formatter to run, too"
       }
     }
+
+    {
+      name: "a jj older than 0.44 is refused before anything runs"
+      skip: {|ctx|
+        if (is-windows) {
+          "the stand-in jj is a shell script"
+        } else if (packaged) {
+          "the package runs jj by store path, never from PATH"
+        }
+      }
+      run: {|ctx|
+        let bin = ($ctx.dir | path join "old-jj")
+        write-files $bin { jj: "#!/bin/sh\necho 'jj 0.43.0'\n" }
+        make-executable $bin "jj"
+
+        with-env { PATH: ($env.PATH | prepend $bin) } {
+          let r = (jj-vet $ctx.dir [vet])
+          assert-fails $r "vet refuses"
+          assert-in "needs jj 0.44.0 or later, and this is jj 0.43.0" $r.out "naming both versions"
+
+          cd $ctx.dir
+          let hook = ("" | ^$nu.current-exe --no-config-file --stdin (entry) hook pre-push | complete)
+          assert-eq $hook.exit_code 1 "and so does the pre-push hook"
+          assert-in "needs jj 0.44.0" ($hook.stderr | plain) "for the same reason"
+        }
+      }
+    }
   ]
 }
 
