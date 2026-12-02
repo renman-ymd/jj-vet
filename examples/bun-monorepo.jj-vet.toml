@@ -1,4 +1,4 @@
-# jj-ci policy for a Bun + Turbo monorepo (NestJS backend, Next.js frontend).
+# jj-vet policy for a Bun + Turbo monorepo (NestJS backend, Next.js frontend).
 #
 # Modelled on a real repository, so every line here has a counterpart that used
 # to live somewhere else:
@@ -14,7 +14,7 @@
 # apps/backend/ than from the repo root. `root-glob:` is the only kind that
 # means the same thing everywhere.
 
-[jj-ci]
+[jj-vet]
 version = 1
 
 # Named filesets, rendered into the repo's jj [fileset-aliases]. `jj fix`, the
@@ -84,7 +84,7 @@ paths = ["FRONTEND_TS"]
 pass-files = false
 
 # ---------------------------------------------------------------------------
-# stage "ci" — the GitHub matrix, locally, on demand: `jj ci --stage ci`.
+# stage "ci" — the GitHub matrix, locally, on demand: `jj vet --stage ci`.
 # ---------------------------------------------------------------------------
 
 [checks.format-all]

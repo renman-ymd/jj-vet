@@ -1,8 +1,8 @@
-# jj-ci for git users
+# jj-vet for git users
 
-[jj-ci](../README.md) runs in a plain git repository — one with a `.git` and no
+[jj-vet](../README.md) runs in a plain git repository — one with a `.git` and no
 `.jj` anywhere, not colocated, with nobody on the team using jj. The gate is
-the `pre-push` hook, the policy is the same `.jj-ci.toml`, and the same file
+the `pre-push` hook, the policy is the same `jj-vet.toml`, and the same file
 works for a colleague who does drive the repository with jj.
 
 jj is still required as a program. It is not required as your version control
@@ -10,22 +10,22 @@ system.
 
 ```bash
 cd some-git-repo
-jj-ci init            # writes a commented .jj-ci.toml
-$EDITOR .jj-ci.toml
-jj-ci ci              # run the push stage now
-jj-ci install         # write the two hooks
+jj-vet init           # writes a commented jj-vet.toml
+$EDITOR jj-vet.toml
+jj-vet vet            # run the push stage now
+jj-vet install        # write the two hooks
 git push              # runs the gate, then publishes
-jj-ci doctor          # what works here, and what does not
+jj-vet doctor         # what works here, and what does not
 ```
 
 ## How it works
 
-jj-ci keeps **a jj repository of its own** in `.git/jj-ci/shadow`, created the
+jj-vet keeps **a jj repository of its own** in `.git/jj-vet/shadow`, created the
 first time it needs one, backed by the object store your git repository already
 has:
 
 ```bash
-jj git init .git/jj-ci/shadow --git-repo <your .git>
+jj git init .git/jj-vet/shadow --git-repo <your .git>
 jj new 'root()'
 ```
 
@@ -46,7 +46,7 @@ Your working tree never learns about it. There is no `.jj` beside your files,
 nothing to add to `.gitignore`, and `git status` is unchanged. Because it lives
 inside `.git`, it is not cloned, not pushed, and disappears with the repository.
 
-Everything below that point is the ordinary jj-ci: `jj run` checks each
+Everything below that point is the ordinary jj-vet: `jj run` checks each
 revision out into a private copy, filesets match, results are cached by commit
 id. The checks never know which of the two you drive.
 
@@ -56,13 +56,13 @@ visible; the shadow is never authoritative on its own.
 
 ## The two hooks
 
-`jj-ci install` writes both into `.git/hooks` (or wherever `core.hooksPath`
+`jj-vet install` writes both into `.git/hooks` (or wherever `core.hooksPath`
 points). It refuses to overwrite a hook it did not write, and prints the lines
 to add instead, so a repository already running husky or lefthook is yours to
 wire up by hand.
 
 **`pre-push`** is the gate, and the direct equivalent of `jj push`. git hands
-it the refs it is about to send, and jj-ci runs the `push` stage over exactly
+it the refs it is about to send, and jj-vet runs the `push` stage over exactly
 the commits that would arrive at the remote: `<remote sha>..<local sha>` per
 ref, or everything not yet published when the branch is new. Deleting a branch
 publishes no code, so it is not checked. A failure stops the push; `git push
@@ -94,21 +94,21 @@ who has not installed anything, and so does `--no-verify`. `commit-msg` is the
 fast feedback, while `git commit --amend` is still a one-liner; `pre-push` is
 the gate.
 
-The interpreter and jj-ci itself are written into each hook by absolute path.
+The interpreter and jj-vet itself are written into each hook by absolute path.
 Git hooks inherit whatever environment spawned them, and a GUI client usually
 has none of your `PATH`; a gate that quietly does not run is worse than no
 gate.
 
-Those paths move — under Nix, on every update of nushell. **Re-running `jj-ci
+Those paths move — under Nix, on every update of nushell. **Re-running `jj-vet
 install` rewrites them**, and until you do, the hook falls back to `nu` on
 `PATH` so the gate keeps working in a terminal, or exits nonzero telling you to
-re-run it when there is no `nu` to fall back to. `jj-ci doctor` names a path
+re-run it when there is no `nu` to fall back to. `jj-vet doctor` names a path
 that has moved. See [install.md](./install.md#the-git-hooks).
 
 ## What differs from the jj side
 
 **`--fix` is refused.** `jj fix` rewrites the commits it formats. Here those
-rewrites would exist only inside `.git/jj-ci/shadow`: no branch would move,
+rewrites would exist only inside `.git/jj-vet/shadow`: no branch would move,
 your working tree would not change, and the next run would format the originals
 over again. `[format.*]` is still read and still rendered, so a colleague
 running `jj fix` in the same repository gets it.
@@ -118,7 +118,7 @@ the hook is what gates it.
 
 **`--here` means the working tree**, uncommitted and untracked files included.
 Since the working tree is not a commit, and nothing in jj can match a fileset
-against files that exist in no commit, jj-ci builds one: a scratch index filled
+against files that exist in no commit, jj-vet builds one: a scratch index filled
 from the working tree — `git add` honours `.gitignore`, so what lands in it is
 what a commit would contain — written out with `git write-tree` and
 `git commit-tree`. Your real index, your working tree and every branch are left
@@ -140,22 +140,22 @@ jj pins every commit it imports with a ref under `refs/jj/keep/`. They are real
 refs in your real repository: `git for-each-ref` shows them, and they keep the
 objects they name alive. They are not pushed, and git otherwise ignores them.
 
-They accumulate at roughly one per commit. Past a hundred, jj-ci tidies them:
+They accumulate at roughly one per commit. Past a hundred, jj-vet tidies them:
 it abandons the shadow's operation log — the undo history of a repository
 nobody drives by hand — and runs `jj util gc`. The default two-week expiry is
 kept deliberately, so the pass never reaches past jj's own objects into
 unreachable objects of yours.
 
-`jj-ci doctor` reports the count, among the rest.
+`jj-vet doctor` reports the count, among the rest.
 
 ## Mixed teams
 
-`.jj-ci.toml` is versioned and says nothing about which VCS you use, which is
+`jj-vet.toml` is versioned and says nothing about which VCS you use, which is
 the point. The jj user gets `jj push`; the git user gets the hooks; CI runs the
 same file through the GitHub action. Whoever is reviewing the policy reviews
 one file.
 
 Detection follows the repository: a `.jj` directory means jj, otherwise `.git`
 means git. In a colocated repository jj wins. Pass `--vcs git` or `--vcs jj`,
-or set `JJ_CI_VCS`, to say so yourself — useful mainly for trying the other
+or set `JJ_VET_VCS`, to say so yourself — useful mainly for trying the other
 path from a colocated repository.

@@ -26,7 +26,7 @@ export def invoke [
 
   let file = (config find $repo.root)
   if $file == null {
-    err $"no .jj-ci.toml in ($repo.root) — run `jj-ci init` to create one"
+    err $"no jj-vet.toml in ($repo.root) — run `jj-vet init` to create one"
     return 1
   }
   let cfg = (config load $repo.root)

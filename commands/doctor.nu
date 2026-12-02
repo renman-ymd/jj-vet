@@ -13,8 +13,8 @@ export def invoke [bin: string, backend: string]: nothing -> int {
   title "environment"
   line "jj" (jj version)
   line "nushell" $"nu (version | get version)"
-  line "jj-ci" $bin
-  line "on PATH" (if (which jj-ci | is-not-empty) { "yes" } else { "no — aliases need the absolute path" })
+  line "jj-vet" $bin
+  line "on PATH" (if (which jj-vet | is-not-empty) { "yes" } else { "no — aliases need the absolute path" })
 
   let repo = (try { vcs detect $backend } catch { null })
   if $repo == null {
@@ -29,7 +29,7 @@ export def invoke [bin: string, backend: string]: nothing -> int {
   line "driven with" $repo.backend
 
   if $repo.backend == "jj" {
-    line "alias jj ci" (alias-of "ci")
+    line "alias jj vet" (alias-of "vet")
     line "alias jj push" (alias-of "push")
     line "colocated" (
       if (($repo.root | path join ".git") | path exists) { "yes" } else {
@@ -53,7 +53,7 @@ export def invoke [bin: string, backend: string]: nothing -> int {
     )
     let found = (detect probe $repo.root)
     if $found != null {
-      info $"($found.marker) is present; `jj-ci init --detect` would wire ($found.name) up"
+      info $"($found.marker) is present; `jj-vet init --detect` would wire ($found.name) up"
     }
     return 0
   }
@@ -101,10 +101,10 @@ export def invoke [bin: string, backend: string]: nothing -> int {
 
 def hook-state [repo: record, name: string]: nothing -> string {
   let path = (git hooks-dir $repo.root $repo.git_dir | path join $name)
-  if not ($path | path exists) { return "not installed — run `jj-ci install`" }
+  if not ($path | path exists) { return "not installed — run `jj-vet install`" }
 
   let body = (open --raw $path)
-  if not ($body | str contains "jj-ci") { return $"($path) — written by something else" }
+  if not ($body | str contains "jj-vet") { return $"($path) — written by something else" }
 
   # The hook holds the absolute paths it was installed with, and a nix rebuild
   # moves them. It falls back to PATH, so a stale one still works in a
@@ -119,18 +119,18 @@ def hook-state [repo: record, name: string]: nothing -> string {
   if ($stale | is-empty) {
     $path
   } else {
-    $"($path) — points at ($stale | str join ', '), which has moved; run `jj-ci install`"
+    $"($path) — points at ($stale | str join ', '), which has moved; run `jj-vet install`"
   }
 }
 
 def refs-note [root: string]: nothing -> string {
-  $"(git keep-refs $root) under refs/jj/ — jj pins what it imports, and jj-ci tidies them as they build up"
+  $"(git keep-refs $root) under refs/jj/ — jj pins what it imports, and jj-vet tidies them as they build up"
 }
 
 def alias-of [name: string]: nothing -> string {
   let r = (^jj config list $"aliases.($name)" | complete)
   if $r.exit_code != 0 or ($r.stdout | str trim | is-empty) {
-    "not installed — run `jj-ci install`"
+    "not installed — run `jj-vet install`"
   } else {
     $r.stdout | str trim | str replace --regex '^[^=]*=\s*' ''
   }

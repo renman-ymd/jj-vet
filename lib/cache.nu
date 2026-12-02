@@ -1,7 +1,7 @@
 const LAYOUT = "v1"
 
 export def dir [root: string, config_hash: string]: nothing -> string {
-  $root | path join ".jj" "jj-ci" $LAYOUT $config_hash
+  $root | path join ".jj" "jj-vet" $LAYOUT $config_hash
 }
 
 export def hit [cache_dir: string, commit: string, check: string]: nothing -> bool {
@@ -20,7 +20,7 @@ export def forget [cache_dir: string, commit: string, check: string]: nothing ->
 }
 
 export def prune [root: string, config_hash: string]: nothing -> nothing {
-  let base = ($root | path join ".jj" "jj-ci" $LAYOUT)
+  let base = ($root | path join ".jj" "jj-vet" $LAYOUT)
   if not ($base | path exists) { return }
   ls $base
   | where type == dir
@@ -31,7 +31,7 @@ export def prune [root: string, config_hash: string]: nothing -> nothing {
 
 # Keyed by working copy, not by commit: jj run reuses its copies.
 export def bootstrap-marker [root: string, slot: string]: nothing -> string {
-  let d = ($root | path join ".jj" "jj-ci" $LAYOUT "bootstrap")
+  let d = ($root | path join ".jj" "jj-vet" $LAYOUT "bootstrap")
   mkdir $d
   $d | path join ($slot | hash sha256 | str substring 0..15)
 }

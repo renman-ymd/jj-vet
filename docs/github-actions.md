@@ -1,15 +1,15 @@
 # The GitHub action
 
-[jj-ci](../README.md) ships as a GitHub action, so the same `.jj-ci.toml` drives
+[jj-vet](../README.md) ships as a GitHub action, so the same `jj-vet.toml` drives
 the remote build and the list of things that must be green stops existing in two
 places. The action works out which revisions the event added and runs a stage
 over them. The checkout is left as `actions/checkout` made it — a git checkout,
-with no `.jj` written into it: jj-ci keeps its own jj repository inside `.git`,
+with no `.jj` written into it: jj-vet keeps its own jj repository inside `.git`,
 the same way it does on a [git user's machine](./git.md).
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: renman-ymd/jj-ci@v1
+- uses: renman-ymd/jj-vet@v1
 ```
 
 There is no separate install step: the action *is* the tool, so the checkout
@@ -22,7 +22,7 @@ carries the `skip-if`s written for a laptop. With `strict` on, a stage selecting
 no checks is an error, so a repository with no `ci` stage is told so rather than
 quietly handed the wrong one.
 
-**Strict by default.** With every check skipped for a missing tool, jj-ci would
+**Strict by default.** With every check skipped for a missing tool, jj-vet would
 otherwise print `ok — 0 passed, 5 skipped` and exit 0 — a green build that ran
 nothing. The action passes `--strict`, so a check that cannot run on the runner
 fails there. Give the runner the tool, or set `strict: false`.
@@ -51,12 +51,12 @@ force push and `workflow_dispatch` have no usable range and fall back to the
 commit that was checked out. `revisions:` overrides all of that, and is passed
 through untouched: it may use anything jj understands, which is more than git
 could be asked about. With `strict` on, as it is by default, a revset naming
-nothing is still an error rather than a quiet pass — jj-ci reports it instead
+nothing is still an error rather than a quiet pass — jj-vet reports it instead
 of the action.
 
 ## One job per check
 
-`jj ci` runs a stage in one process. GitHub would rather run several jobs at
+`jj vet` runs a stage in one process. GitHub would rather run several jobs at
 once, and a separate required status check per gate is worth having, so the
 matrix can be read out of the same file by the `plan` action:
 
@@ -71,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - id: plan
-        uses: renman-ymd/jj-ci/plan@v1
+        uses: renman-ymd/jj-vet/plan@v1
 
   check:
     needs: plan
@@ -85,7 +85,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
-      - uses: renman-ymd/jj-ci@v1
+      - uses: renman-ymd/jj-vet@v1
         with:
           only: ${{ matrix.check }}
           revisions: ${{ needs.plan.outputs.revisions }}
@@ -102,7 +102,7 @@ Below a handful of slow checks, the single job is cheaper.
 ## What stays in the workflow, on purpose
 
 Toolchains (`setup-bun`, `setup-node`), `services:`, anything wanting runner
-privileges, concurrency, draft-skipping, permissions. `.jj-ci.toml` says *what*
+privileges, concurrency, draft-skipping, permissions. `jj-vet.toml` says *what*
 runs; the workflow says *where*. Putting toolchain setup in the TOML would be a
 workflow DSL rebuilt inside a config file.
 
@@ -129,6 +129,6 @@ either let `bootstrap` do it, or mark the checks `workspace = true`.
 Both tools are installed from their own release tarballs, so nothing is compiled
 and no other action is involved. Pin them if you would rather a jj release could
 not change your build. Linux and macOS runners only: the checks are nushell, and
-`bin/jj-ci` is a symlink, neither of which survives a Windows runner intact.
+`bin/jj-vet` is a symlink, neither of which survives a Windows runner intact.
 
 The action outputs `revisions`, the revset it settled on.

@@ -9,14 +9,14 @@ use log.nu [info]
 const KEEP_REF_LIMIT = 100
 
 # Bumped when the shape of the repository below changes, so that one built by
-# an older jj-ci is rebuilt rather than used.
+# an older jj-vet is rebuilt rather than used.
 const LAYOUT = "2"
 const ZERO = '^0{40,64}$'
 const ZERO_SHA = "0000000000000000000000000000000000000000"
 
 # jj imports refs/heads, refs/tags and refs/remotes and nothing else, so a
 # commit that has to reach it arrives as a branch, for as long as that takes.
-const WORKTREE_REF = "refs/heads/jj-ci-worktree"
+const WORKTREE_REF = "refs/heads/jj-vet-worktree"
 
 export def root []: nothing -> string {
   let r = (^git rev-parse --show-toplevel | complete)
@@ -33,12 +33,12 @@ export def common-dir []: nothing -> string {
 }
 
 export def shadow-path [common_dir: string]: nothing -> string {
-  $common_dir | path join "jj-ci" "shadow"
+  $common_dir | path join "jj-vet" "shadow"
 }
 
 export def ensure-shadow [common_dir: string, root: string]: nothing -> string {
   let shadow = (shadow-path $common_dir)
-  let stamp = ($common_dir | path join "jj-ci" "layout")
+  let stamp = ($common_dir | path join "jj-vet" "layout")
   let built = (if ($stamp | path exists) { open --raw $stamp | str trim } else { "" })
 
   if ($shadow | path join ".jj" | path exists) {
@@ -52,7 +52,7 @@ export def ensure-shadow [common_dir: string, root: string]: nothing -> string {
   if $r.exit_code != 0 {
     rm -rf $shadow
     error make {
-      msg: $"could not create the jj repository jj-ci keeps for this git repository:\n($r.stderr | str trim)"
+      msg: $"could not create the jj repository jj-vet keeps for this git repository:\n($r.stderr | str trim)"
     }
   }
 
@@ -98,7 +98,7 @@ export def keep-refs [root: string]: nothing -> int {
 # own objects into the git repository's unreachable ones.
 export def maybe-gc [shadow: string, root: string]: nothing -> nothing {
   if (keep-refs $root) < $KEEP_REF_LIMIT { return }
-  info "tidying the refs jj-ci has left in this repository"
+  info "tidying the refs jj-vet has left in this repository"
   with-env (identity $root) {
     ^jj -R $shadow --quiet op abandon ..@- | complete | ignore
     ^jj -R $shadow --quiet util gc | complete | ignore
@@ -137,12 +137,12 @@ export def worktree-commit [shadow: string, root: string, git_dir: string]: noth
     }
   }
 
-  let index = ($git_dir | path join "jj-ci" "index")
+  let index = ($git_dir | path join "jj-vet" "index")
   mkdir ($index | path dirname)
   rm -f $index
 
-  let name = (git-config $root "user.name" "jj-ci")
-  let email = (git-config $root "user.email" "jj-ci@localhost")
+  let name = (git-config $root "user.name" "jj-vet")
+  let email = (git-config $root "user.email" "jj-vet@localhost")
   let commit = (with-env {
     GIT_INDEX_FILE: $index
     GIT_AUTHOR_NAME: $name, GIT_AUTHOR_EMAIL: $email
@@ -151,7 +151,7 @@ export def worktree-commit [shadow: string, root: string, git_dir: string]: noth
     plumb $root [read-tree $head] "read HEAD into a scratch index"
     plumb $root [add --all] "stage the working tree into a scratch index"
     let tree = (plumb $root [write-tree] "write a tree for the working tree")
-    plumb $root [commit-tree $tree -p $head -m "jj-ci: the working tree"] "commit the working tree"
+    plumb $root [commit-tree $tree -p $head -m "jj-vet: the working tree"] "commit the working tree"
   })
   rm -f $index
 
@@ -227,8 +227,8 @@ def plumb [root: string, args: list<string>, what: string]: nothing -> string {
 # command, and that warning would surface in the middle of someone's git push.
 def identity [root: string]: nothing -> record {
   {
-    JJ_USER: (git-config $root "user.name" "jj-ci")
-    JJ_EMAIL: (git-config $root "user.email" "jj-ci@localhost")
+    JJ_USER: (git-config $root "user.name" "jj-vet")
+    JJ_EMAIL: (git-config $root "user.email" "jj-vet@localhost")
   }
 }
 

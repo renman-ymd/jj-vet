@@ -1,6 +1,6 @@
-# Why jj-ci is shaped like this
+# Why jj-vet is shaped like this
 
-Background for the decisions behind [jj-ci](../README.md): why the gate sits at
+Background for the decisions behind [jj-vet](../README.md): why the gate sits at
 `jj push` rather than at commit time, what the runner actually does to your
 repository, and the things it refuses to do.
 
@@ -17,13 +17,13 @@ the point where the work becomes other people's problem. So the gate is `jj
 push`, and it checks exactly what `jj git push` is about to send.
 
 This is the same conclusion reached by the jj maintainers (discussion #403),
-the `jj-hooks` and `jj-pre-push` projects, and aazuspan's write-up. jj-ci
+the `jj-hooks` and `jj-pre-push` projects, and aazuspan's write-up. jj-vet
 differs from those three in one respect: it builds on `jj run` (jj 0.43+)
 instead of git worktrees, so it needs no colocated git repository.
 
 ## Why a git repository is still a jj repository
 
-jj-ci runs in a repository that has only a `.git`, for someone who does not use
+jj-vet runs in a repository that has only a `.git`, for someone who does not use
 jj. It does that without a second implementation of anything: it gives the
 repository **a jj repository of its own**, inside `.git`, backed by the object
 store that is already there, sitting on an empty commit so that its own working
@@ -40,7 +40,7 @@ be the one nobody tests.
 
 The cost is paid in the one place it cannot be hidden: jj pins every commit it
 imports with a ref under `refs/jj/keep/` in the real git repository, and they
-accumulate. [git.md](./git.md) says what jj-ci does about that, and what else
+accumulate. [git.md](./git.md) says what jj-vet does about that, and what else
 differs.
 
 ## How it runs things
@@ -83,13 +83,13 @@ job at a time).
 
 **Cache.** A commit id is content-addressed, so "this commit passed this check"
 stays true while the check is unchanged — the cache key includes a hash of
-`.jj-ci.toml`. Entries are marker files under `.jj/jj-ci/`. What the cache
+`jj-vet.toml`. Entries are marker files under `.jj/jj-vet/`. What the cache
 cannot see: an upgraded tool, or a lockfile outside your bootstrap fingerprint.
 That is what `--no-cache` and `cache = false` are for.
 
 ## What this deliberately does not do
 
-- **No pre-commit hook.** See above. `jj ci --here` is the closest thing, and
+- **No pre-commit hook.** See above. `jj vet --here` is the closest thing, and
   you ask for it.
 - **No rewriting behind your back.** The gate reports; `--fix` is how you ask
   for `jj fix`. Formatting rewrites the target revisions *and their
@@ -97,8 +97,8 @@ That is what `--no-cache` and `cache = false` are for.
   publish would be a surprise, even an undoable one.
 - **No ecosystem knowledge.** `requires` is a uniform `which`; it does not know
   that "docker" means a live daemon. Write that as `skip-if`.
-- **No runner autodetection unless asked.** `jj-ci.autodetect = true`, or
-  `jj-ci init --detect` to write the stanza out where you can edit it.
+- **No runner autodetection unless asked.** `jj-vet.autodetect = true`, or
+  `jj-vet init --detect` to write the stanza out where you can edit it.
 - **No reading checks out of a GitHub workflow.** The detectable runners —
   pre-commit, lefthook, hk, prek — are declarative command lists with stable
   schemas. A workflow is a program: matrices to expand, setup steps to

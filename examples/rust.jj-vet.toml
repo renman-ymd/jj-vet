@@ -1,4 +1,4 @@
-# jj-ci policy for a Rust crate or workspace.
+# jj-vet policy for a Rust crate or workspace.
 #
 # The git-hook equivalents, all moved to publish time:
 #
@@ -8,10 +8,10 @@
 #
 # Note on cost: the copy `jj run` checks out has no target/, so the first check
 # after a fresh clone is a cold build. The copy is reused between invocations,
-# so the second is incremental — and `jj ci --clean`-style throwaway builds are
-# not something jj-ci does behind your back.
+# so the second is incremental — and `jj vet --clean`-style throwaway builds are
+# not something jj-vet does behind your back.
 
-[jj-ci]
+[jj-vet]
 version = 1
 
 [filesets]
@@ -26,7 +26,7 @@ fingerprint = ["Cargo.lock"]
 
 # rustfmt formats stdin when told to emit to stdout, which is exactly the
 # contract `jj fix` wants. If your rustfmt.toml uses unstable options, this
-# needs a nightly rustfmt on PATH — `jj-ci doctor` will not catch that for you,
+# needs a nightly rustfmt on PATH — `jj-vet doctor` will not catch that for you,
 # but `jj fix` will fail loudly rather than silently leave files unformatted.
 [format.rustfmt]
 command = ["rustfmt", "--emit", "stdout", "--edition", "2021"]
@@ -37,8 +37,8 @@ patterns = ["RUST"]
 # ---------------------------------------------------------------------------
 
 # <scope>: <subject>, at most 72 characters, subject in the imperative.
-# Anything longer than a one-liner belongs in .jj-ci/message.sh, invoked the
-# same way — the point is that jj-ci hands it the description and stays out.
+# Anything longer than a one-liner belongs in scripts/message.sh, invoked the
+# same way — the point is that jj-vet hands it the description and stays out.
 #
 # The verdict is decided in END: a commit with no description produces no
 # input, so a rule that only fires on line one would never run and awk would
@@ -71,7 +71,7 @@ requires = ["cargo"]
 stages = ["push", "ci"]
 
 # ---------------------------------------------------------------------------
-# stage "ci" — `jj ci --stage ci`
+# stage "ci" — `jj vet --stage ci`
 # ---------------------------------------------------------------------------
 
 [checks.test]
@@ -86,5 +86,5 @@ command = ["cargo", "test", "--all-features", "--", "--ignored"]
 stages = ["ci"]
 cache = false
 requires = ["cargo"]
-skip-if = ["sh", "-c", "test -n \"$JJ_CI_OFFLINE\""]
-skip-reason = "JJ_CI_OFFLINE is set"
+skip-if = ["sh", "-c", "test -n \"$JJ_VET_OFFLINE\""]
+skip-reason = "JJ_VET_OFFLINE is set"

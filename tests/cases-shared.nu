@@ -14,14 +14,14 @@ export def shared-cases []: nothing -> list<record> {
       run: {|ctx|
         let work = (colocated $ctx)
 
-        let found = (jj-ci $work [doctor])
+        let found = (jj-vet $work [doctor])
         assert-ok $found "doctor runs"
         assert-eq (doctor-field $found.out "driven with") "jj" "detection picks jj"
         assert-eq (doctor-field $found.out "colocated") "yes" "and knows it is colocated"
 
-        let forced = (jj-ci $work [doctor --vcs jj])
+        let forced = (jj-vet $work [doctor --vcs jj])
         assert-eq (doctor-field $forced.out "driven with") "jj" "--vcs jj says the same"
-        (assert-absent ($work | path join ".git" "jj-ci")
+        (assert-absent ($work | path join ".git" "jj-vet")
           "and neither of them built the repository the git path needs")
       }
     }
@@ -31,37 +31,37 @@ export def shared-cases []: nothing -> list<record> {
       run: {|ctx|
         let work = (colocated $ctx)
 
-        let doctor = (jj-ci $work [doctor --vcs git])
+        let doctor = (jj-vet $work [doctor --vcs git])
         assert-ok $doctor "doctor runs with --vcs git"
         assert-eq (doctor-field $doctor.out "driven with") "git" "it reports the git backend"
         (assert-eq (doctor-field $doctor.out "jj repository")
-          ($work | path join ".git" "jj-ci" "shadow")
+          ($work | path join ".git" "jj-vet" "shadow")
           "and the shadow it keeps inside .git")
 
         # --here is the half that cannot be faked: under jj it is the revision
         # @, and under git a commit built out of the working tree.
-        let here = (jj-ci $work [ci --here --stage ci --vcs git])
-        assert-ok $here "ci --here --vcs git passes"
+        let here = (jj-vet $work [vet --here --stage ci --vcs git])
+        assert-ok $here "vet --here --vcs git passes"
         assert-in "the working tree" $here.out "and read the working tree, the way git does"
 
-        let native = (jj-ci $work [ci --here --stage ci])
-        assert-ok $native "ci --here passes on the jj side too"
+        let native = (jj-vet $work [vet --here --stage ci])
+        assert-ok $native "vet --here passes on the jj side too"
         assert-in "in @" $native.out "where the same flag means the revision @"
       }
     }
 
     {
-      name: "JJ_CI_VCS forces the backend too"
+      name: "JJ_VET_VCS forces the backend too"
       run: {|ctx|
         let work = (colocated $ctx)
 
-        let as_git = (with-env { JJ_CI_VCS: "git" } { jj-ci $work [doctor] })
-        assert-eq (doctor-field $as_git.out "driven with") "git" "JJ_CI_VCS=git picks git"
+        let as_git = (with-env { JJ_VET_VCS: "git" } { jj-vet $work [doctor] })
+        assert-eq (doctor-field $as_git.out "driven with") "git" "JJ_VET_VCS=git picks git"
 
-        let as_jj = (with-env { JJ_CI_VCS: "jj" } { jj-ci $work [doctor] })
-        assert-eq (doctor-field $as_jj.out "driven with") "jj" "JJ_CI_VCS=jj picks jj"
+        let as_jj = (with-env { JJ_VET_VCS: "jj" } { jj-vet $work [doctor] })
+        assert-eq (doctor-field $as_jj.out "driven with") "jj" "JJ_VET_VCS=jj picks jj"
 
-        let nonsense = (with-env { JJ_CI_VCS: "banana" } { jj-ci $work [ci --stage ci] })
+        let nonsense = (with-env { JJ_VET_VCS: "banana" } { jj-vet $work [vet --stage ci] })
         assert-fails $nonsense "an unknown name is refused"
         assert-in "unknown vcs banana" $nonsense.out "by name"
       }
@@ -74,8 +74,8 @@ export def shared-cases []: nothing -> list<record> {
         policy $work ((header) + (passing-check) + (formatter))
         git-commit $work "feat: policy" { "a.txt": "one\n" }
 
-        let r = (jj-ci $work [ci --fix])
-        assert-fails $r "ci --fix exits nonzero"
+        let r = (jj-vet $work [vet --fix])
+        assert-fails $r "vet --fix exits nonzero"
         assert-in "--fix rewrites the commits it formats" $r.out "saying why it cannot run here"
         (assert-in "drive this repository with jj" $r.out
           "and what to do instead")

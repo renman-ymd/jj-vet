@@ -1,7 +1,7 @@
 # Commands
 
-What [jj-ci](../README.md) exposes, as two jj aliases (`jj push`, `jj ci`) and a
-handful of `jj-ci …` subcommands. Installing the aliases is covered in
+What [jj-vet](../README.md) exposes, as two jj aliases (`jj push`, `jj vet`) and a
+handful of `jj-vet …` subcommands. Installing the aliases is covered in
 [install.md](./install.md); what the checks themselves are is
 [config.md](./config.md).
 
@@ -17,7 +17,7 @@ Runs the `push` stage over exactly what would be published, then publishes it.
 What is about to be published is resolved by asking jj: `jj git push --dry-run`
 with your own arguments, whose `bookmark: name [… to <commit>]` lines are
 parsed. That honours every flag combination (`-b`, `--all`, `--named`,
-`--remote`, `--tracked`) and needs no network. If a future jj rewords it, jj-ci
+`--remote`, `--tracked`) and needs no network. If a future jj rewords it, jj-vet
 says so loudly and falls back to `remote_bookmarks()..@` — widening rather than
 silently checking nothing.
 
@@ -26,7 +26,7 @@ silently checking nothing.
 | `--no-verify` | publish without running anything |
 | `--no-tug` | do not move the nearest bookmark forward (see [Tugging](#tugging)) |
 | `--fix` | run `jj fix` over the published range first |
-| `--stage S`, `--only A,B`, `--no-cache`, `--jobs N`, `--verbose` | as for `jj ci` |
+| `--stage S`, `--only A,B`, `--no-cache`, `--jobs N`, `--verbose` | as for `jj vet` |
 | `--dry-run` | forwarded to jj: asks what would be pushed, runs no checks |
 
 Deletions are not checked: removing a bookmark publishes no code.
@@ -59,24 +59,24 @@ Two consequences worth knowing:
   puts you on a fresh empty commit as the push finishes, so nothing follows.
   Where it stays mutable, the bookmark does track your later edits and the
   remote falls behind until you push again. Either way this is jj's own
-  behaviour, not something jj-ci adds.
+  behaviour, not something jj-vet adds.
 - **Under a merge, the target can be ambiguous.** With described commits on both
   sides and an undescribed `@`, the revset has no single answer. Rather than
-  pick one and silently publish a branch you did not name, jj-ci moves nothing
+  pick one and silently publish a branch you did not name, jj-vet moves nothing
   and says which commits were ambiguous. A described `@` is never ambiguous: it
   is the only head of its own ancestry.
 
 Backward moves are refused by jj, so a bookmark that already sits ahead of the
 target stays where it is.
 
-## `jj ci`
+## `jj vet`
 
 Runs a stage on demand. Defaults to the `push` stage over
 `reachable(@, mutable())` — with the usual `immutable_heads()` that includes
 remote bookmarks, that is your unpushed work, the same set `jj fix` and `jj run`
 default to. In a git repository the default is `remote_bookmarks()..HEAD`, which
 is the same idea said in the terms available there, and the command is spelled
-`jj-ci ci`.
+`jj-vet vet`.
 
 `--stage S`, `-r REVSET`, `--here`, `--fix`, `--only A,B`, `--no-cache`,
 `--jobs N`, `--verbose`, `--strict`.
@@ -94,7 +94,7 @@ means the working tree, untracked files included; see
 [git.md](./git.md#what-differs-from-the-jj-side) for how `paths` is matched
 against files that are in no commit yet.
 
-## `jj-ci checks [stage] [--json]`
+## `jj-vet checks [stage] [--json]`
 
 The checks a stage holds, without running any of them. A table by default, and
 in nushell a real one you can filter. `--json` gives one line, which is what the
@@ -103,9 +103,9 @@ in nushell a real one you can filter. `--json` gives one line, which is what the
 `requires` and `skip-if` are deliberately *not* evaluated: the machine asking
 for the list is usually not the one that will run them.
 
-## `jj-ci init [--detect] [--force]`, `jj-ci doctor`, `jj-ci install`, `jj-ci completions nushell`
+## `jj-vet init [--detect] [--force]`, `jj-vet doctor`, `jj-vet install`, `jj-vet completions nushell`
 
-`init` writes a starting `.jj-ci.toml`; `--detect` starts from a hook runner
+`init` writes a starting `jj-vet.toml`; `--detect` starts from a hook runner
 already configured in the repository.
 
 `doctor` reports the jj and nushell versions, which of the two version control
@@ -113,7 +113,7 @@ systems this repository is driven with, which checks exist in which stage,
 whether the rendered jj config is in sync, and which required tools are
 missing. Under jj it adds whether the aliases are installed and whether the
 repository is colocated (which decides whether a git-based runner can work at
-all); under git, where jj-ci's own jj repository sits, how many refs it has
+all); under git, where jj-vet's own jj repository sits, how many refs it has
 left behind, and whether each hook is in place.
 
 `install` writes whichever of the two this repository needs: the jj aliases, or

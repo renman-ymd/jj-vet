@@ -22,7 +22,7 @@
       package = pkgs: pkgs.callPackage ./nix/package.nix { inherit version; };
     in
     {
-      overlays.default = final: _prev: { jj-ci = package final; };
+      overlays.default = final: _prev: { jj-vet = package final; };
 
       packages = forAllSystems (system: {
         default = package nixpkgs.legacyPackages.${system};
@@ -32,14 +32,14 @@
         default = {
           type = "app";
           program = lib.getExe self.packages.${system}.default;
-          meta.description = "Run jj-ci";
+          meta.description = "Run jj-vet";
         };
       });
 
       checks = forAllSystems (system: {
         package = self.packages.${system}.default;
         smoke = nixpkgs.legacyPackages.${system}.callPackage ./nix/smoke-test.nix {
-          jj-ci = self.packages.${system}.default;
+          jj-vet = self.packages.${system}.default;
         };
       });
 

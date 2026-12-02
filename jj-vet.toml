@@ -1,4 +1,4 @@
-# jj-ci's policy for itself.
+# jj-vet's policy for itself.
 #
 # A checks tool with no checks of its own would be a poor advertisement, and
 # these are not decorative: every error that cost a round trip while this was
@@ -8,7 +8,7 @@
 # There is no [format.*] section: nushell has no settled formatter to point
 # `jj fix` at. When one arrives, it goes here and `jj fix` picks it up.
 
-[jj-ci]
+[jj-vet]
 version = 1
 
 [filesets]
@@ -16,11 +16,11 @@ NU = 'root-glob:"**/*.nu"'
 TOML = 'root-glob:"**/*.toml"'
 YAML = 'root-glob:"**/*.{yml,yaml}"'
 SHELL = 'root-glob:"action/*.sh"'
-ENTRY = 'root-file:"bin/jj-ci"'
+ENTRY = 'root-file:"bin/jj-vet"'
 
 # Conventional Commits, one line, at most 100 characters. Written inline
-# because it fits; anything longer belongs in .jj-ci/ as a script, invoked the
-# same way.
+# because it fits; anything longer belongs wherever the project keeps scripts (for example
+# scripts/), invoked the same way.
 #
 # The verdict is decided in END, not in the NR==1 rule: a commit with no
 # description at all produces no input, so a rule that only fires on line one
@@ -56,11 +56,11 @@ scope = "each"
 requires = ["nu"]
 stages = ["push", "ci"]
 
-# The real entry point: proves bin/jj-ci's symlink resolves, that mod.nu expands
+# The real entry point: proves bin/jj-vet's symlink resolves, that mod.nu expands
 # it back to the real directory rather than looking for bin/lib, and that the
 # whole module graph parses together rather than file by file.
 [checks.load]
-command = ["./bin/jj-ci"]
+command = ["./bin/jj-vet"]
 paths = ["NU", "ENTRY"]
 pass-files = false
 scope = "each"
@@ -86,7 +86,7 @@ stages = ["push", "ci"]
 # sh would report every array and every `local` as an error.
 #
 # Skipped, with a reason, on a machine without shellcheck — which is most of
-# them, and is the point of `requires`. `jj ci --strict`, which the action runs,
+# them, and is the point of `requires`. `jj vet --strict`, which the action runs,
 # turns that skip into a failure.
 [checks.shellcheck]
 command = ["shellcheck"]

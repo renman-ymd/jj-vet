@@ -13,7 +13,7 @@ export def jj-backend-cases []: nothing -> list<record> {
         policy $work ((header) + (passing-check))
         jj-ok $work [describe -m "feat: policy"]
 
-        let doctor = (jj-ci $work [doctor])
+        let doctor = (jj-vet $work [doctor])
         assert-ok $doctor "doctor runs"
         assert-eq (doctor-field $doctor.out "driven with") "jj" "it reports the jj backend"
         assert-eq (doctor-field $doctor.out "root") $work "and the repository it found"
@@ -23,7 +23,7 @@ export def jj-backend-cases []: nothing -> list<record> {
     }
 
     {
-      name: "ci runs over the unpushed commits"
+      name: "vet runs over the unpushed commits"
       run: {|ctx|
         let log = ($ctx.dir | path join "record.log")
         let work = (jj-repo ($ctx.dir | path join "repo"))
@@ -32,8 +32,8 @@ export def jj-backend-cases []: nothing -> list<record> {
         jj-ok $work [new -m "feat: second"]
         write-files $work { "a.txt": "one\n" }
 
-        let r = (jj-ci $work [ci])
-        assert-ok $r "jj ci passes"
+        let r = (jj-vet $work [vet])
+        assert-ok $r "jj vet passes"
         assert-in "reachable(@, mutable())" $r.out "over the default revset"
         (assert-eq (recorded $log) ["feat: policy" "feat: second"]
           "which is every commit not yet published, oldest first")
@@ -41,7 +41,7 @@ export def jj-backend-cases []: nothing -> list<record> {
     }
 
     {
-      name: "ci --here checks the working copy alone"
+      name: "vet --here checks the working copy alone"
       run: {|ctx|
         let log = ($ctx.dir | path join "record.log")
         let work = (jj-repo ($ctx.dir | path join "repo"))
@@ -51,8 +51,8 @@ export def jj-backend-cases []: nothing -> list<record> {
         write-files $work { "a.txt": "one\n" }
         forget $log
 
-        let r = (jj-ci $work [ci --here])
-        assert-ok $r "ci --here passes"
+        let r = (jj-vet $work [vet --here])
+        assert-ok $r "vet --here passes"
         assert-eq (recorded $log) ["feat: second"] "only @ was checked"
       }
     }
@@ -66,7 +66,7 @@ export def jj-backend-cases []: nothing -> list<record> {
         write-files $r.work { "a.txt": "one\n" }
         forget $log
 
-        let push = (jj-ci $r.work [push])
+        let push = (jj-vet $r.work [push])
         assert-ok $push "jj push passes"
         assert-eq (recorded $log) ["feat: new work"] "it checked exactly the range it published"
         (assert-eq (remote-sha $r.remote "refs/heads/main") (bookmark-sha $r.work "main")
@@ -82,7 +82,7 @@ export def jj-backend-cases []: nothing -> list<record> {
         write-files $r.work { "a.txt": "one\n" }
         let before = (remote-sha $r.remote "refs/heads/main")
 
-        let push = (jj-ci $r.work [push])
+        let push = (jj-vet $r.work [push])
         assert-fails $push "jj push exits nonzero"
         assert-eq (remote-sha $r.remote "refs/heads/main") $before "nothing new reached the remote"
       }
@@ -102,7 +102,7 @@ export def jj-backend-cases []: nothing -> list<record> {
         let work_commit = (commit-of $r.work (described "feat: new work"))
         forget $log
 
-        let push = (jj-ci $r.work [push])
+        let push = (jj-vet $r.work [push])
         assert-ok $push "jj push passes"
         (assert-eq (bookmark-sha $r.work "main") $work_commit
           "main sits on the described commit, not on the empty ones above it")
@@ -121,12 +121,12 @@ export def jj-backend-cases []: nothing -> list<record> {
         write-files $r.work { "a.txt": "one\n" }
         forget $log
 
-        jj-ci $r.work [push --no-tug]
+        jj-vet $r.work [push --no-tug]
         assert-eq (bookmark-sha $r.work "main") $before "main did not move"
         assert-eq (remote-sha $r.remote "refs/heads/main") $before "so nothing was published"
         assert-eq (recorded $log) [] "and nothing was checked"
 
-        let push = (jj-ci $r.work [push])
+        let push = (jj-vet $r.work [push])
         assert-ok $push "the same push without the flag passes"
         (assert-eq (remote-sha $r.remote "refs/heads/main")
           (commit-of $r.work (described "feat: new work"))
@@ -141,7 +141,7 @@ export def jj-backend-cases []: nothing -> list<record> {
         jj-ok $r.work [new main -m "feat: work that would not pass"]
         write-files $r.work { "a.txt": "one\n" }
 
-        let push = (jj-ci $r.work [push --no-verify])
+        let push = (jj-vet $r.work [push --no-verify])
         assert-ok $push "jj push --no-verify passes over a failing check"
         assert-in "checks skipped (--no-verify)" $push.out "saying that it skipped them"
         assert-eq (verdict-of $push.out "broken") "" "the check never reported"
@@ -160,7 +160,7 @@ export def jj-backend-cases []: nothing -> list<record> {
         write-files $r.work { "a.txt": "one\n" }
         forget $log
 
-        let push = (jj-ci $r.work [push --dry-run])
+        let push = (jj-vet $r.work [push --dry-run])
         assert-ok $push "jj push --dry-run passes"
         assert-eq (recorded $log) [] "no check ran"
         assert-eq (bookmark-sha $r.work "main") $before "the bookmark was not tugged"
@@ -181,9 +181,9 @@ export def jj-backend-cases []: nothing -> list<record> {
         jj-ok $r.work [new (described "feat: left") (described "feat: right")]
         forget $log
 
-        let push = (jj-ci $r.work [push])
+        let push = (jj-vet $r.work [push])
         (assert-in "bookmark not moved: several described commits sit under @" $push.out
-          "jj-ci says why it moved nothing")
+          "jj-vet says why it moved nothing")
         assert-eq (bookmark-sha $r.work "main") $before "main is where it was"
         (assert-eq (remote-sha $r.remote "refs/heads/main") $before
           "and neither side was published under a name nobody gave it")
@@ -198,7 +198,7 @@ export def jj-backend-cases []: nothing -> list<record> {
         jj-ok $r.work [new main -m "feat: new work"]
         write-files $r.work { "a.txt": "one\n" }
 
-        let push = (jj-ci $r.work [push])
+        let push = (jj-vet $r.work [push])
         assert-ok $push "jj push passes"
         assert-not-in "stage push" $push.out "no stage ran"
         (assert-eq (remote-sha $r.remote "refs/heads/main")
@@ -219,10 +219,10 @@ stages = ["ci"]
 '#))
         write-files $work { "a.txt": "hello\n" }
 
-        let plain = (jj-ci $work [ci --stage ci])
+        let plain = (jj-vet $work [vet --stage ci])
         assert-fails $plain "without --fix the check sees the file as it was written"
 
-        let fixed = (jj-ci $work [ci --stage ci --fix])
+        let fixed = (jj-vet $work [vet --stage ci --fix])
         assert-ok $fixed "with --fix the same check passes"
         (assert-eq (open --raw ($work | path join "a.txt")) "HELLO\n"
           "and the working copy holds the formatted file")
@@ -234,21 +234,21 @@ stages = ["ci"]
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (upper-formatter) + (passing-check)))
 
-        let first = (jj-ci $work [ci --stage ci])
-        assert-ok $first "ci passes"
-        assert-in "installed jj-ci block" $first.out "the first run renders the policy"
+        let first = (jj-vet $work [vet --stage ci])
+        assert-ok $first "vet passes"
+        assert-in "installed jj-vet block" $first.out "the first run renders the policy"
         let rendered = (jj-ok $work [config list --repo])
         assert-in "fileset-aliases.TXT" $rendered "the fileset is one jj knows by name"
         assert-in "fix.tools.upper.command" $rendered "and the formatter is one jj fix will run"
 
-        let again = (jj-ci $work [ci --stage ci])
-        assert-not-in "jj-ci block" $again.out "an unchanged policy is not rendered twice"
-        (assert-eq (doctor-field (jj-ci $work [doctor]).out "repo config") "in sync"
+        let again = (jj-vet $work [vet --stage ci])
+        assert-not-in "jj-vet block" $again.out "an unchanged policy is not rendered twice"
+        (assert-eq (doctor-field (jj-vet $work [doctor]).out "repo config") "in sync"
           "and doctor agrees")
 
         policy $work ((header) + (upper-formatter | str replace "TXT" "TEXT" --all) + (passing-check))
-        let changed = (jj-ci $work [ci --stage ci])
-        assert-in "refreshed jj-ci block" $changed.out "a changed policy is rendered again"
+        let changed = (jj-vet $work [vet --stage ci])
+        assert-in "refreshed jj-vet block" $changed.out "a changed policy is rendered again"
         let refreshed = (jj-ok $work [config list --repo])
         assert-in "fileset-aliases.TEXT" $refreshed "under its new name"
         assert-not-in "fileset-aliases.TXT" $refreshed "with nothing left of the old one"
@@ -264,8 +264,8 @@ stages = ["ci"]
         mkdir ($dest | path dirname)
         $own | save --force --raw $dest
 
-        let r = (jj-ci $work [ci --stage ci])
-        assert-fails $r "ci refuses to run"
+        let r = (jj-vet $work [vet --stage ci])
+        assert-fails $r "vet refuses to run"
         assert-in "already declares [fix.tools] or [fileset-aliases]" $r.out "saying what collides"
         assert-eq (open --raw $dest) $own "and the file is exactly as it was"
       }
@@ -274,7 +274,7 @@ stages = ["ci"]
 }
 
 # Upper-cases every .txt file, named through a fileset so that both halves of
-# what jj-ci renders are in play.
+# what jj-vet renders are in play.
 def upper-formatter []: nothing -> string {
   r#'
 [filesets]

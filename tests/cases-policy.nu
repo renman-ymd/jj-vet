@@ -1,5 +1,5 @@
 # What a policy says about which checks run, and on what: the keys of
-# docs/config.md, and the flags of `jj ci` that narrow or widen them.
+# docs/config.md, and the flags of `jj vet` that narrow or widen them.
 #
 # None of it depends on the backend, so every case here uses a jj repository,
 # which is the cheaper of the two to build.
@@ -15,19 +15,19 @@ export def policy-cases []: nothing -> list<record> {
         let log = ($ctx.dir | path join "count.log")
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (counter "count" $log)))
 
-        assert-ok (jj-ci $work [ci]) "the first run passes"
+        assert-ok (jj-vet $work [vet]) "the first run passes"
         assert-eq (runs $log) 1 "having run the check"
 
-        let again = (jj-ci $work [ci])
+        let again = (jj-vet $work [vet])
         assert-ok $again "the second run passes"
         assert-eq (runs $log) 1 "without running it again"
         assert-in "cached" (verdict-of $again.out "count") "and says the verdict was remembered"
 
-        assert-ok (jj-ci $work [ci --no-cache]) "--no-cache passes too"
+        assert-ok (jj-vet $work [vet --no-cache]) "--no-cache passes too"
         assert-eq (runs $log) 2 "by running the check after all"
 
         write-files $work { "a.txt": "one\n" }
-        assert-ok (jj-ci $work [ci]) "a run over the rewritten commit passes"
+        assert-ok (jj-vet $work [vet]) "a run over the rewritten commit passes"
         assert-eq (runs $log) 3 "and runs the check: what was remembered was another commit"
       }
     }
@@ -37,13 +37,13 @@ export def policy-cases []: nothing -> list<record> {
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check) + (failing-check)))
 
-        assert-fails (jj-ci $work [ci]) "the whole stage fails"
+        assert-fails (jj-vet $work [vet]) "the whole stage fails"
 
-        let only = (jj-ci $work [ci --only fine])
+        let only = (jj-vet $work [vet --only fine])
         assert-ok $only "--only fine passes"
         assert-eq (verdict-of $only.out "broken") "" "the other check never reported"
 
-        let both = (jj-ci $work [ci --only "fine,broken"])
+        let both = (jj-vet $work [vet --only "fine,broken"])
         assert-fails $both "a comma-separated list runs each of them"
       }
     }
@@ -63,7 +63,7 @@ export def policy-cases []: nothing -> list<record> {
         jj-ok $work [new -m "feat: third"]
         write-files $work { "b.txt": "two\n" }
 
-        assert-ok (jj-ci $work [ci]) "ci passes over three commits"
+        assert-ok (jj-vet $work [vet]) "vet passes over three commits"
         assert-eq (runs $tip) 1 "the default scope ran once, on the tip"
         assert-eq (runs $each) 3 "scope each ran on all three"
       }
@@ -77,7 +77,7 @@ export def policy-cases []: nothing -> list<record> {
           (header) + (capture $log) + "workspace = false\n"
         ))
 
-        assert-ok (jj-ci $work [ci]) "ci passes"
+        assert-ok (jj-vet $work [vet]) "vet passes"
         assert-eq (captured $log) "feat: policy" "and the check was handed the description"
       }
     }
@@ -92,13 +92,13 @@ export def policy-cases []: nothing -> list<record> {
         jj-ok $work [new -m "feat: prose"]
         write-files $work { "notes.md": "nothing a .txt check watches\n" }
 
-        let skipped = (jj-ci $work [ci --stage ci -r "@"])
+        let skipped = (jj-vet $work [vet --stage ci -r "@"])
         assert-ok $skipped "a run that matched nothing passes"
         assert-in "no file matched WATCHED" (verdict-of $skipped.out "files") "saying why it skipped"
         assert-eq (recorded $log) [] "and the command never ran"
 
         write-files $work { "a.txt": "one\n", "sub/b.txt": "two\n" }
-        assert-ok (jj-ci $work [ci --stage ci -r "@"]) "a run that matched passes"
+        assert-ok (jj-vet $work [vet --stage ci -r "@"]) "a run that matched passes"
         (assert-eq (recorded $log | sort) ["a.txt" "sub/b.txt"]
           "and the command was handed the files that matched, and only those")
       }
@@ -110,7 +110,7 @@ export def policy-cases []: nothing -> list<record> {
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + r#'
 [checks.tooled]
 command = ["true"]
-requires = ["jj-ci-test-no-such-tool"]
+requires = ["jj-vet-test-no-such-tool"]
 stages = ["ci"]
 
 [checks.gated]
@@ -120,14 +120,14 @@ skip-reason = "not on this machine"
 stages = ["ci"]
 '#))
 
-        let lenient = (jj-ci $work [ci --stage ci])
+        let lenient = (jj-vet $work [vet --stage ci])
         assert-ok $lenient "both checks are skipped, and the stage passes"
-        (assert-in "not on PATH: jj-ci-test-no-such-tool" (verdict-of $lenient.out "tooled")
+        (assert-in "not on PATH: jj-vet-test-no-such-tool" (verdict-of $lenient.out "tooled")
           "the missing tool is named")
         (assert-in "not on this machine" (verdict-of $lenient.out "gated")
           "and skip-if gives the reason the policy wrote")
 
-        let strict = (jj-ci $work [ci --stage ci --strict])
+        let strict = (jj-vet $work [vet --stage ci --strict])
         assert-fails $strict "--strict fails the same stage"
         assert-in "failed" $strict.out "as a failure, not a skip"
         assert-in "tooled" $strict.out "of the check that could not run"
@@ -139,9 +139,9 @@ stages = ["ci"]
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check)))
 
-        assert-ok (jj-ci $work [ci --stage nightly]) "a stage no check names is a green run"
+        assert-ok (jj-vet $work [vet --stage nightly]) "a stage no check names is a green run"
 
-        let strict = (jj-ci $work [ci --stage nightly --strict])
+        let strict = (jj-vet $work [vet --stage nightly --strict])
         assert-fails $strict "which --strict refuses"
         assert-in "stage nightly selected no checks at all" $strict.out "by name"
       }
@@ -163,12 +163,12 @@ stages = ["ci"]
           { body: "[checks.fine\ncommand = [\"true\"]\n", says: "is not valid TOML" }
         ] {
           policy $work ((header) + $bad.body)
-          let r = (jj-ci $work [ci])
-          assert-fails $r $"ci refuses a policy where ($bad.says)"
+          let r = (jj-vet $work [vet])
+          assert-fails $r $"vet refuses a policy where ($bad.says)"
           assert-in $bad.says $r.out "and says so"
         }
 
-        let doctor = (jj-ci $work [doctor])
+        let doctor = (jj-vet $work [doctor])
         assert-fails $doctor "doctor fails on it as well"
         assert-in "invalid" (doctor-field $doctor.out "policy") "and marks the policy invalid"
       }
@@ -191,16 +191,16 @@ cache = false
         # ignored between runs and puts everything else back as committed.
         write-files $work { "deps.lock": "one\n", ".gitignore": "deps.marker\n" }
 
-        let first = (jj-ci $work [ci])
+        let first = (jj-vet $work [vet])
         assert-ok $first "the check finds what bootstrap left in the copy"
         assert ((verdict-of $first.out "bootstrap") != "") "and bootstrap reported"
         assert-eq (runs $log) 1 "having run once"
 
-        assert-ok (jj-ci $work [ci]) "a second run passes"
+        assert-ok (jj-vet $work [vet]) "a second run passes"
         assert-eq (runs $log) 1 "without bootstrapping again: the copy is reused"
 
         write-files $work { "deps.lock": "two\n" }
-        assert-ok (jj-ci $work [ci]) "a run after the fingerprint changed passes"
+        assert-ok (jj-vet $work [vet]) "a run after the fingerprint changed passes"
         assert-eq (runs $log) 2 "and bootstraps again"
       }
     }

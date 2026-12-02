@@ -6,19 +6,16 @@ const CHECK_KEYS = [
   workspace
 ]
 const FORMAT_KEYS = [command patterns enabled line-range-arg run-tool-if-zero-line-ranges]
-const TOP_KEYS = [jj-ci filesets bootstrap format checks]
+const TOP_KEYS = [jj-vet filesets bootstrap format checks]
 
 export def find [root: string]: nothing -> any {
-  let candidates = [
-    ($root | path join ".jj-ci.toml")
-    ($root | path join ".jj-ci" "config.toml")
-  ]
-  $candidates | where { |p| $p | path exists } | get -o 0
+  let file = ($root | path join "jj-vet.toml")
+  if ($file | path exists) { $file } else { null }
 }
 
 export def load [root: string]: nothing -> record {
   let file = (find $root)
-  if $file == null { error make { msg: "no .jj-ci.toml in this repository" } }
+  if $file == null { error make { msg: "no jj-vet.toml in this repository" } }
 
   let raw = (open --raw $file)
   let doc = (try { $raw | from toml } catch { |e|
@@ -27,10 +24,10 @@ export def load [root: string]: nothing -> record {
 
   reject-unknown ($doc | columns) $TOP_KEYS $file "top level"
 
-  let meta = ($doc | get -o jj-ci | default {})
+  let meta = ($doc | get -o jj-vet | default {})
   let version = ($meta | get -o version | default 1)
   if $version > 1 {
-    warn $"($file) declares version ($version); this jj-ci understands 1"
+    warn $"($file) declares version ($version); this jj-vet understands 1"
   }
 
   let checks = (normalize-checks ($doc | get -o checks | default {}) $file)

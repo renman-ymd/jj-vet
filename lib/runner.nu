@@ -11,7 +11,7 @@ export def execute [
   revs: table
   tips: list<string>
   range: string
-  self_cmd: list<string> # how to re-invoke jj-ci inside jj run
+  self_cmd: list<string> # how to re-invoke jj-vet inside jj run
   opts: record # { no_cache, only, verbose, here, jobs, strict }
 ]: nothing -> int {
   let cache_dir = (cache dir $repo.jj_root $cfg.hash)
@@ -84,7 +84,7 @@ export def execute [
   let plan_file = ($scratch | path join "plan.json")
   {
     bootstrap: $cfg.bootstrap
-    marker_dir: ($repo.jj_root | path join ".jj" "jj-ci" "bootstrap")
+    marker_dir: ($repo.jj_root | path join ".jj" "jj-vet" "bootstrap")
     cache_dir: $cache_dir
     results_dir: ($scratch | path join "results")
     verbose: $opts.verbose
@@ -126,7 +126,7 @@ export def execute [
   # a failing check also makes jj report our plumbing by name; --verbose leaves
   # it attached, since the checks write there.
   let errfile = ($scratch | path join "jj-run.err")
-  let ok = (with-env { JJ_CI_PLAN: $plan_file } {
+  let ok = (with-env { JJ_VET_PLAN: $plan_file } {
     if $opts.verbose {
       try { ^jj ...$run_args; true } catch { false }
     } else {
@@ -161,7 +161,7 @@ export def execute [
 # Runs inside the isolated copy jj run prepared; everything it needs is in the
 # plan file.
 export def revision []: nothing -> int {
-  let plan = (open --raw $env.JJ_CI_PLAN | from json)
+  let plan = (open --raw $env.JJ_VET_PLAN | from json)
   let commit = $env.JJ_COMMIT_ID
   let entries = ($plan.revisions | get -o $commit | default [])
   if ($entries | is-empty) { return 0 }

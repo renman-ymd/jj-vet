@@ -1,5 +1,5 @@
 # The git backend: a plain git repository, no .jj anywhere, gated by the two
-# hooks `jj-ci install` writes.
+# hooks `jj-vet install` writes.
 #
 # Almost every case here drives git itself — `git push`, `git commit` — rather
 # than calling the hook by hand, because the hook's contract is git's and the
@@ -145,12 +145,12 @@ export def git-backend-cases []: nothing -> list<record> {
         git-commit $work "nothing conventional about this" { "a.txt": "one\n" }
         let remote = (bare-remote ($ctx.dir | path join "remote.git"))
         git-ok $work [remote add origin $remote]
-        let installed = (jj-ci $work [install])
-        assert-ok $installed "install works in a repository with no .jj-ci.toml"
+        let installed = (jj-vet $work [install])
+        assert-ok $installed "install works in a repository with no jj-vet.toml"
 
         # install prepares the jj side; the hooks must not need it, so it goes
         # away again and its absence afterwards is the assertion.
-        rm -rf ($work | path join ".git" "jj-ci")
+        rm -rf ($work | path join ".git" "jj-vet")
 
         let commit = (git-run $work [commit --allow-empty -m "still nothing conventional"])
         assert-ok $commit "the commit-msg hook lets any message through"
@@ -159,7 +159,7 @@ export def git-backend-cases []: nothing -> list<record> {
         let push = (git-run $work [push origin main])
         assert-ok $push "the pre-push hook lets the push through"
         assert-not-in "stage push" $push.out "without running a stage"
-        (assert-absent ($work | path join ".git" "jj-ci")
+        (assert-absent ($work | path join ".git" "jj-vet")
           "and neither hook built a jj repository to do it")
       }
     }
@@ -198,28 +198,28 @@ export def git-backend-cases []: nothing -> list<record> {
     }
 
     {
-      # The other half of that fix: a shadow built by an older jj-ci has the
+      # The other half of that fix: a shadow built by an older jj-vet has the
       # wrong shape inside, and no amount of looking at it would say so, so
-      # jj-ci stamps what it built and rebuilds when the stamp is not its own.
+      # jj-vet stamps what it built and rebuilds when the stamp is not its own.
       name: "a shadow of an older shape is rebuilt, and its own is reused"
       run: {|ctx|
         let seen = ($ctx.dir | path join "tree.log")
         let r = (gated $ctx ((header) + (tree-check $seen) + (inputs-check)))
         git-commit $r.work "feat: one" { "a.txt": "one\n" }
 
-        let stamp = ($r.work | path join ".git" "jj-ci" "layout")
+        let stamp = ($r.work | path join ".git" "jj-vet" "layout")
         let shape = (open --raw $stamp | str trim)
-        let sentinel = ($r.work | path join ".git" "jj-ci" "shadow" "sentinel")
+        let sentinel = ($r.work | path join ".git" "jj-vet" "shadow" "sentinel")
         "" | save --force --raw $sentinel
 
         let kept = (git-run $r.work [push origin main])
-        assert-ok $kept "a push with the stamp jj-ci wrote goes through"
+        assert-ok $kept "a push with the stamp jj-vet wrote goes through"
         assert-exists $sentinel "and the shadow it already had was reused"
 
         # Any value that is not the current one: what the shapes are called is
-        # jj-ci's business, and a case that knew would have to be edited every
+        # jj-vet's business, and a case that knew would have to be edited every
         # time one is added.
-        "a shape from an older jj-ci" | save --force --raw $stamp
+        "a shape from an older jj-vet" | save --force --raw $stamp
         forget $seen
 
         git-commit $r.work "feat: two" { "b.txt": "two\n" }
@@ -284,7 +284,7 @@ export def git-backend-cases []: nothing -> list<record> {
           ""
         ] | str join "\n") | save --force --raw $file
 
-        let hook = (jj-ci $r.work [hook commit-msg $file])
+        let hook = (jj-vet $r.work [hook commit-msg $file])
         assert-ok $hook "the hook passes on the message it was given"
         (assert-eq (captured $seen) "feat: a subject\n\nA body line."
           "the check saw exactly what git will record")
@@ -309,8 +309,8 @@ export def git-backend-cases []: nothing -> list<record> {
         let branches = (git-ok $work [branch --format "%(refname)"])
         let head = (git-ok $work [rev-parse HEAD])
 
-        let r = (jj-ci $work [ci --here --stage ci])
-        assert-ok $r "ci --here passes"
+        let r = (jj-vet $work [vet --here --stage ci])
+        assert-ok $r "vet --here passes"
         assert-in "the working tree" $r.out "it says that is what it looked at"
         (assert-eq (recorded $seen | sort) ["fresh.txt" "tracked.txt"]
           "the uncommitted change and the untracked file matched, the ignored one did not")
@@ -319,7 +319,7 @@ export def git-backend-cases []: nothing -> list<record> {
         assert-eq (git-ok $work [diff --cached --name-only]) $staged "the index is as it was"
         assert-eq (git-ok $work [branch --format "%(refname)"]) $branches "no branch was added or moved"
         assert-eq (git-ok $work [rev-parse HEAD]) $head "HEAD did not move"
-        (assert ((git-run $work [rev-parse --verify --quiet refs/heads/jj-ci-worktree]).code != 0)
+        (assert ((git-run $work [rev-parse --verify --quiet refs/heads/jj-vet-worktree]).code != 0)
           "the branch it imported through is gone")
       }
     }
@@ -337,9 +337,9 @@ export def git-backend-cases []: nothing -> list<record> {
         ^chmod +x $theirs
         let body = (open --raw $theirs)
 
-        let r = (jj-ci $work [install])
+        let r = (jj-vet $work [install])
         assert-fails $r "install refuses"
-        assert-in "pre-push hook that jj-ci did not write" $r.out "it names the hook in the way"
+        assert-in "pre-push hook that jj-vet did not write" $r.out "it names the hook in the way"
         assert-in "hook pre-push" $r.out "and prints the lines to add by hand instead"
         assert-eq (open --raw $theirs) $body "the hook that was there is untouched"
         (assert-absent ($hooks | path join "commit-msg")
@@ -379,7 +379,7 @@ export def git-backend-cases []: nothing -> list<record> {
         assert ($ran.exit_code != 0) "the hook exits nonzero"
         let said = (($ran.stdout + $ran.stderr) | plain)
         assert-in "cannot run the pre-push gate" $said "it says the gate could not run"
-        assert-in "jj-ci install" $said "and what would put it back"
+        assert-in "jj-vet install" $said "and what would put it back"
       }
     }
 
@@ -390,11 +390,11 @@ export def git-backend-cases []: nothing -> list<record> {
         let hook = (hook-path $r.work "pre-push")
         stale-interpreter $hook
 
-        let doctor = (jj-ci $r.work [doctor])
+        let doctor = (jj-vet $r.work [doctor])
         (assert-in "has moved" (doctor-field $doctor.out "hook pre-push")
           "doctor names the hook that points at something gone")
 
-        let again = (jj-ci $r.work [install])
+        let again = (jj-vet $r.work [install])
         assert-ok $again "install runs again over its own hooks"
         assert-in "refreshed" $again.out "and says it replaced them rather than writing them"
         assert-not-in "/nonexistent" (open --raw $hook) "the path that moved is gone from the hook"
@@ -416,7 +416,7 @@ export def git-backend-cases []: nothing -> list<record> {
         git-ok $work [remote add origin $remote]
         git-ok $work [config core.hooksPath .githooks]
 
-        let installed = (jj-ci $work [install])
+        let installed = (jj-vet $work [install])
         assert-ok $installed "install succeeds"
         (assert-exists ($work | path join ".githooks" "pre-push")
           "the hooks land where core.hooksPath points, resolved against the working tree")
@@ -447,7 +447,7 @@ export def git-backend-cases []: nothing -> list<record> {
         git-ok $ctx.dir [clone --quiet --depth 1 $"file://($remote)" $shallow]
         (assert-eq (git-ok $shallow [rev-parse --is-shallow-repository]) "true"
           "the clone really is shallow")
-        assert-ok (jj-ci $shallow [install]) "install works in it"
+        assert-ok (jj-vet $shallow [install]) "install works in it"
 
         git-commit $shallow "feat: made in the shallow clone" { "c.txt": "three\n" }
         forget $log
@@ -469,13 +469,13 @@ export def git-backend-cases []: nothing -> list<record> {
         let wt = ($ctx.dir | path join "worktree")
         git-ok $r.work [worktree add --quiet -b side $wt]
 
-        let doctor = (jj-ci $wt [doctor])
+        let doctor = (jj-vet $wt [doctor])
         assert-ok $doctor "doctor runs inside the worktree"
         (assert-eq (doctor-field $doctor.out "jj repository")
-          ($r.work | path join ".git" "jj-ci" "shadow")
+          ($r.work | path join ".git" "jj-vet" "shadow")
           "it reports the main repository's shadow, not one of its own")
         let gitdir = (git-ok $wt [rev-parse --path-format=absolute --git-dir])
-        assert-absent ($gitdir | path join "jj-ci") "the worktree's own gitdir holds no second shadow"
+        assert-absent ($gitdir | path join "jj-vet") "the worktree's own gitdir holds no second shadow"
 
         git-commit $wt "feat: made in the worktree" { "w.txt": "w\n" }
         forget $log
@@ -497,6 +497,6 @@ def gated [ctx: record, body: string]: nothing -> record {
   policy $work $body
   git-commit $work "feat: policy" {}
   git-ok $work [remote add origin $remote]
-  assert-ok (jj-ci $work [install]) "jj-ci install writes the hooks"
+  assert-ok (jj-vet $work [install]) "jj-vet install writes the hooks"
   { work: $work, remote: $remote }
 }

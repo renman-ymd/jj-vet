@@ -14,11 +14,11 @@ export def invoke [self_cmd: list<string>, rest: list<string>]: nothing -> int {
   let args = (split-args $rest)
   let repo = (vcs detect "")
 
-  # git publishes through its own command, and gates it with the hook jj-ci
+  # git publishes through its own command, and gates it with the hook jj-vet
   # installs; there is no `jj git push` here to wrap.
   if $repo.backend == "git" {
     err "this is a git repository — push with `git push`, which the pre-push hook gates"
-    info "run `jj-ci install` if that hook is not in place yet"
+    info "run `jj-vet install` if that hook is not in place yet"
     return 1
   }
 
@@ -105,7 +105,7 @@ def push-now [args: list<string>]: nothing -> int {
   $r.exit_code
 }
 
-# jj-ci's own flags are pulled out; everything else is `jj git push`'s.
+# jj-vet's own flags are pulled out; everything else is `jj git push`'s.
 def split-args [rest: list<string>]: nothing -> record {
   mut own = {
     no_verify: false, no_tug: false, fix: false, no_cache: false,

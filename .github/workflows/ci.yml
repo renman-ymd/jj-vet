@@ -18,7 +18,7 @@ jobs:
   # commit unless told otherwise, and that is the right amount here: these
   # checks judge a tree, not a history.
   #
-  # jj-ci's own checks are sub-second, so fanning them out over five runners
+  # jj-vet's own checks are sub-second, so fanning them out over five runners
   # would cost far more than it saves. One job, the action's default path.
   checks:
     name: checks (${{ matrix.os }})
@@ -42,7 +42,7 @@ jobs:
       - uses: ./
 
   # The regression suite again, over the whole supported range of jj rather
-  # than only the newest. `jj run` is the one thing jj-ci leans on that has
+  # than only the newest. `jj run` is the one thing jj-vet leans on that has
   # moved under it, 0.44 is the floor the README promises, and the `checks` job
   # above already runs the suite at `latest` on both runners — so whatever
   # ships next is covered the day it ships, without this list being touched.
@@ -97,7 +97,7 @@ jobs:
 
   # `uses: ./` runs the action straight out of the workspace. Everyone else gets
   # it as a separate download, where $GITHUB_ACTION_PATH points elsewhere and
-  # bin/jj-ci arrives as a copy rather than a symlink. That is the path worth
+  # bin/jj-vet arrives as a copy rather than a symlink. That is the path worth
   # proving, and the only one that caught that copy.
   consumer:
     name: as a published action
@@ -106,7 +106,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
-      - uses: renman-ymd/jj-ci@main
+      - uses: renman-ymd/jj-vet@main
 
   # The one job that needs history, and the reason it is a job of its own: a
   # description belongs to a commit, so this is the only stage here with
@@ -138,7 +138,7 @@ jobs:
       - id: plan
         uses: ./plan
 
-      - name: The matrix matches what .jj-ci.toml declares
+      - name: The matrix matches what jj-vet.toml declares
         env:
           MATRIX: ${{ steps.plan.outputs.matrix }}
           COUNT: ${{ steps.plan.outputs.count }}
@@ -147,11 +147,11 @@ jobs:
           set -euo pipefail
 
           # Re-derived from the file by a different route than the one under
-          # test: this reads the TOML directly, plan goes through jj-ci's own
+          # test: this reads the TOML directly, plan goes through jj-vet's own
           # config loader. Agreeing means something; pinning a number would not.
           # nu is on PATH because the plan action put it there.
           expected=$(nu --no-config-file -c \
-            'open --raw .jj-ci.toml | from toml | get checks | transpose name c
+            'open --raw jj-vet.toml | from toml | get checks | transpose name c
              | where { |r| "ci" in ($r.c | get -o stages | default ["push"]) }
              | get name | sort | str join ","')
 

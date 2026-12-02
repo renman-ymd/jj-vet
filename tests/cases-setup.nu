@@ -1,5 +1,5 @@
 # The commands that run no check: writing a policy, listing one, and wiring
-# jj-ci into jj. What these assert is docs/install.md and the last sections of
+# jj-vet into jj. What these assert is docs/install.md and the last sections of
 # docs/commands.md.
 
 const HERE = path self "."
@@ -11,20 +11,20 @@ export def setup-cases []: nothing -> list<record> {
       name: "init writes a policy that loads, and will not replace one"
       run: {|ctx|
         let work = (jj-repo ($ctx.dir | path join "repo"))
-        let dest = ($work | path join ".jj-ci.toml")
+        let dest = ($work | path join "jj-vet.toml")
 
-        assert-ok (jj-ci $work [init]) "init passes"
+        assert-ok (jj-vet $work [init]) "init passes"
         assert-exists $dest "and wrote the policy"
         (assert-eq (listed $work "push") ["build"]
           "which loads, and holds the one check the skeleton leaves uncommented")
 
         "# mine\n" + (header) | save --force --raw $dest
-        let second = (jj-ci $work [init])
+        let second = (jj-vet $work [init])
         assert-fails $second "a second init refuses"
         assert-in "already exists" $second.out "because there is a policy already"
         assert-in "# mine" (open --raw $dest) "and leaves it as it was"
 
-        assert-ok (jj-ci $work [init --force]) "--force replaces it"
+        assert-ok (jj-vet $work [init --force]) "--force replaces it"
         assert-not-in "# mine" (open --raw $dest) "with the skeleton"
       }
     }
@@ -35,11 +35,11 @@ export def setup-cases []: nothing -> list<record> {
         let work = (jj-repo ($ctx.dir | path join "repo"))
         write-files $work { "lefthook.yml": "pre-commit:\n  commands: {}\n" }
 
-        let r = (jj-ci $work [init --detect])
+        let r = (jj-vet $work [init --detect])
         assert-ok $r "init --detect passes"
         assert-in "wired to lefthook, detected from lefthook.yml" $r.out "naming what it found"
         assert-eq (listed $work "push") ["lefthook"] "the policy holds a check for that runner"
-        (assert-in "workspace = true" (open --raw ($work | path join ".jj-ci.toml"))
+        (assert-in "workspace = true" (open --raw ($work | path join "jj-vet.toml"))
           "run in the working copy, the only place a git-based runner works")
       }
     }
@@ -49,7 +49,7 @@ export def setup-cases []: nothing -> list<record> {
       run: {|ctx|
         let work = (jj-repo ($ctx.dir | path join "repo"))
 
-        let r = (jj-ci $work [init --detect])
+        let r = (jj-vet $work [init --detect])
         assert-ok $r "init --detect passes"
         assert-not-in "wired to" $r.out "claiming no runner"
         assert-eq (listed $work "push") ["build"] "and the policy is the ordinary skeleton"
@@ -64,7 +64,7 @@ export def setup-cases []: nothing -> list<record> {
 [checks.nightly]
 command = ["true"]
 doc = "the slow one"
-requires = ["jj-ci-test-no-such-tool"]
+requires = ["jj-vet-test-no-such-tool"]
 stages = ["ci"]
 
 [checks.retired]
@@ -77,11 +77,11 @@ stages = ["push", "ci"]
         (assert-eq (listed $work "ci") ["count" "nightly"]
           "and ci holds two, a missing tool being the business of whoever runs them")
 
-        let table = (jj-ci $work [checks ci])
+        let table = (jj-vet $work [checks ci])
         assert-ok $table "without --json it passes too"
         assert-in "the slow one" $table.out "and shows what the policy says each check is for"
 
-        let raw = (jj-ci $work [checks ci --json])
+        let raw = (jj-vet $work [checks ci --json])
         (assert-eq ($raw.out | from json | where check == "nightly" | get doc) ["the slow one"]
           "the same is in the JSON")
         assert-eq ($raw.out | str trim | lines | length) 1 "which is one line"
@@ -94,9 +94,26 @@ stages = ["push", "ci"]
       run: {|ctx|
         let work = (jj-repo ($ctx.dir | path join "repo"))
 
-        let r = (jj-ci $work [checks])
+        let r = (jj-vet $work [checks])
         assert-fails $r "checks fails"
-        assert-in "run `jj-ci init`" $r.out "pointing at init"
+        assert-in "run `jj-vet init`" $r.out "pointing at init"
+      }
+    }
+
+    {
+      name: "checks reads jj-vet.toml and no other location"
+      run: {|ctx|
+        let work = (jj-repo ($ctx.dir | path join "repo"))
+        mkdir ($work | path join ".jj-ci")
+        (header) + (passing-check) | save --force --raw ($work | path join ".jj-ci" "config.toml")
+        (header) + (passing-check) | save --force --raw ($work | path join ".jj-ci.toml")
+
+        let r = (jj-vet $work [checks])
+        assert-fails $r "a policy at the old locations is not read"
+        assert-in "no jj-vet.toml" $r.out "and the only name given is jj-vet.toml"
+
+        policy $work ((header) + (passing-check))
+        assert-eq (listed $work "push") ["fine"] "while jj-vet.toml at the root is"
       }
     }
 
@@ -104,34 +121,34 @@ stages = ["push", "ci"]
       name: "install prints the jj aliases and writes nothing"
       run: {|ctx|
         let work = (jj-repo ($ctx.dir | path join "repo"))
-        let entry = (self-cmd | last | path dirname | path join "bin" "jj-ci")
+        let entry = (self-cmd | last | path dirname | path join "bin" "jj-vet")
 
-        let both = (jj-ci $work [install])
+        let both = (jj-vet $work [install])
         assert-ok $both "install passes"
-        (assert-in $'ci = ["util", "exec", "--", "($entry)", "ci"]' $both.out
-          "the TOML block names jj-ci by absolute path")
+        (assert-in $'vet = ["util", "exec", "--", "($entry)", "vet"]' $both.out
+          "the TOML block names jj-vet by absolute path")
         (assert-in $'push = [ "util" "exec" "--" "($entry)" "push" ];' $both.out
           "and so does the home-manager one")
 
-        let toml = (jj-ci $work [install --format toml])
+        let toml = (jj-vet $work [install --format toml])
         assert-in "[aliases]" $toml.out "--format toml prints the TOML block"
         assert-not-in "home-manager" $toml.out "alone"
 
-        let nix = (jj-ci $work [install --format nix])
+        let nix = (jj-vet $work [install --format nix])
         assert-in "programs.jujutsu.settings.aliases" $nix.out "--format nix prints the home-manager block"
         assert-not-in "[aliases]" $nix.out "alone"
 
-        let bare = (jj-ci $work [install --format toml --on-path])
-        (assert-in 'ci = ["util", "exec", "--", "jj-ci", "ci"]' $bare.out
+        let bare = (jj-vet $work [install --format toml --on-path])
+        (assert-in 'vet = ["util", "exec", "--", "jj-vet", "vet"]' $bare.out
           "--on-path names it the way PATH would find it")
 
-        (assert-in "not installed" (doctor-field (jj-ci $work [doctor]).out "alias jj ci")
+        (assert-in "not installed" (doctor-field (jj-vet $work [doctor]).out "alias jj vet")
           "and after all of that no alias exists")
       }
     }
 
     {
-      name: "install --write sets aliases that run jj-ci"
+      name: "install --write sets aliases that run jj-vet"
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check)))
 
@@ -141,14 +158,14 @@ stages = ["push", "ci"]
         cp $env.JJ_CONFIG $config
 
         with-env { JJ_CONFIG: $config } {
-          let r = (jj-ci $work [install --write])
+          let r = (jj-vet $work [install --write])
           assert-ok $r "install --write passes"
-          assert-in "aliases ci and push written" $r.out "saying what it wrote"
-          (assert-not-in "not installed" (doctor-field (jj-ci $work [doctor]).out "alias jj push")
+          assert-in "aliases vet and push written" $r.out "saying what it wrote"
+          (assert-not-in "not installed" (doctor-field (jj-vet $work [doctor]).out "alias jj push")
             "doctor sees the alias")
 
-          let ran = (jj-run $work [ci])
-          assert-ok $ran "`jj ci` now runs the stage"
+          let ran = (jj-run $work [vet])
+          assert-ok $ran "`jj vet` now runs the stage"
           assert ((verdict-of $ran.out "fine") != "") "and the check reported through it"
         }
       }
@@ -164,7 +181,7 @@ stages = ["push", "ci"]
         ^ln -s $real $link
 
         with-env { JJ_CONFIG: $link } {
-          let r = (jj-ci $work [install --write])
+          let r = (jj-vet $work [install --write])
           assert-fails $r "install --write refuses"
           assert-in "is a symlink" $r.out "saying the file is generated"
           assert-in "install --format nix" $r.out "and what to do instead"
@@ -178,31 +195,31 @@ stages = ["push", "ci"]
       run: {|ctx|
         let work = (jj-repo ($ctx.dir | path join "repo"))
 
-        let default = (jj-ci $work [completions nushell])
+        let default = (jj-vet $work [completions nushell])
         assert-ok $default "completions nushell passes"
-        assert-in 'export extern "jj ci"' $default.out "it declares jj ci"
+        assert-in 'export extern "jj vet"' $default.out "it declares jj vet"
         assert-in 'export extern "jj push"' $default.out "and jj push"
 
-        let renamed = (jj-ci $work [completions nushell --ci-alias check --push-alias publish])
-        assert-in 'export extern "jj check"' $renamed.out "--ci-alias renames the first"
+        let renamed = (jj-vet $work [completions nushell --vet-alias check --push-alias publish])
+        assert-in 'export extern "jj check"' $renamed.out "--vet-alias renames the first"
         assert-in 'export extern "jj publish"' $renamed.out "--push-alias the second"
-        assert-not-in 'export extern "jj ci"' $renamed.out "and the default names are gone"
+        assert-not-in 'export extern "jj vet"' $renamed.out "and the default names are gone"
 
         let file = ($ctx.dir | path join "completions.nu")
         $default.out | save --force --raw $file
         let loaded = (^$nu.current-exe --no-config-file -c $"source ($file)" | complete)
         assert-eq $loaded.exit_code 0 "what it prints is a file nushell will source"
 
-        let other = (jj-ci $work [completions fish])
+        let other = (jj-vet $work [completions fish])
         assert-fails $other "another shell is refused"
-        assert-in "jj-ci ships nushell only" $other.out "saying why"
+        assert-in "jj-vet ships nushell only" $other.out "saying why"
       }
     }
   ]
 }
 
 def listed [work: string, stage: string]: nothing -> list<string> {
-  let r = (jj-ci $work [checks $stage --json])
+  let r = (jj-vet $work [checks $stage --json])
   if $r.code != 0 {
     error make --unspanned { msg: $"checks ($stage) --json failed:\n($r.out)" }
   }

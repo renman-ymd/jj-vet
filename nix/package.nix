@@ -9,14 +9,14 @@
 }:
 
 assert lib.assertMsg (lib.versionAtLeast jujutsu.version "0.44.0")
-  "jj-ci needs jj 0.44 or later for `jj run`, and was given ${jujutsu.version}";
+  "jj-vet needs jj 0.44 or later for `jj run`, and was given ${jujutsu.version}";
 
 let
   jj = lib.getExe' jujutsu "jj";
   gitExe = lib.getExe' git "git";
 in
 stdenvNoCC.mkDerivation {
-  pname = "jj-ci";
+  pname = "jj-vet";
   inherit version;
 
   src = lib.fileset.toSource {
@@ -33,7 +33,7 @@ stdenvNoCC.mkDerivation {
   nativeBuildInputs = [ makeWrapper ];
   buildInputs = [ nushell ];
 
-  # jj-ci is reached three ways, and only the executable goes through a
+  # jj-vet is reached three ways, and only the executable goes through a
   # wrapper: a git hook and the nushell module both run mod.nu directly, in
   # whatever PATH they are handed. Someone driving git has no jj on theirs, so
   # the calls themselves name the store paths.
@@ -43,7 +43,7 @@ stdenvNoCC.mkDerivation {
       --replace-quiet '^git ' '^${gitExe} '
 
     if grep --recursive --line-number --extended-regexp '\^(jj|git)\b' mod.nu lib commands; then
-      echo "jj-ci: the calls above would still be looked up on PATH" >&2
+      echo "jj-vet: the calls above would still be looked up on PATH" >&2
       exit 1
     fi
   '';
@@ -56,10 +56,10 @@ stdenvNoCC.mkDerivation {
   installPhase = ''
     runHook preInstall
 
-    mkdir -p $out/share/jj-ci
-    cp -R mod.nu bin commands lib $out/share/jj-ci/
+    mkdir -p $out/share/jj-vet
+    cp -R mod.nu bin commands lib $out/share/jj-vet/
 
-    makeWrapper $out/share/jj-ci/bin/jj-ci $out/bin/jj-ci \
+    makeWrapper $out/share/jj-vet/bin/jj-vet $out/bin/jj-vet \
       --prefix PATH : ${
         lib.makeBinPath [
           jujutsu
@@ -72,9 +72,9 @@ stdenvNoCC.mkDerivation {
 
   meta = {
     description = "Pre-push gate and on-demand CI runner for jj and git repositories";
-    homepage = "https://github.com/renman-ymd/jj-ci";
+    homepage = "https://github.com/renman-ymd/jj-vet";
     license = lib.licenses.mit;
-    mainProgram = "jj-ci";
+    mainProgram = "jj-vet";
     platforms = lib.platforms.linux ++ [ "aarch64-darwin" ];
   };
 }

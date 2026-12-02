@@ -15,7 +15,7 @@ use $"($LIB)/plan.nu"
 use $"($LIB)/exec.nu"
 
 export def pre-push [self_cmd: list<string>, stdin_text: string]: nothing -> int {
-  # Before anything is prepared: a branch without a policy is one jj-ci has
+  # Before anything is prepared: a branch without a policy is one jj-vet has
   # nothing to say about, and it should cost nothing to push.
   let root = (vcs workspace-root "git")
   if (config find $root) == null { return 0 }

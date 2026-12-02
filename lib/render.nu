@@ -1,8 +1,8 @@
 use log.nu [info, warn]
 use jj.nu
 
-const BEGIN = "# >>> jj-ci managed — generated from .jj-ci.toml >>>"
-const END = "# <<< jj-ci managed <<<"
+const BEGIN = "# >>> jj-vet managed — generated from jj-vet.toml >>>"
+const END = "# <<< jj-vet managed <<<"
 
 export def block [cfg: record]: nothing -> string {
   let aliases = (
@@ -54,7 +54,7 @@ export def ensure [cfg: record]: nothing -> bool {
   let outside = (strip $current)
   if ($outside =~ '(?m)^\s*\[\s*(fix\.tools|fileset-aliases)') {
     error make {
-      msg: ($"($dest) already declares [fix.tools] or [fileset-aliases] outside the jj-ci block."
+      msg: ($"($dest) already declares [fix.tools] or [fileset-aliases] outside the jj-vet block."
         + $"\nMove those declarations into ($cfg.path | path basename), or delete them, then run again.")
     }
   }
@@ -65,21 +65,21 @@ export def ensure [cfg: record]: nothing -> bool {
   let body = (if ($outside | str trim | is-empty) { "" } else { "\n" + ($outside | str trim) + "\n" })
   let next = $wanted + "\n" + $body
 
-  if ($dest | path exists) { cp $dest $"($dest).jj-ci.bak" }
+  if ($dest | path exists) { cp $dest $"($dest).jj-vet.bak" }
   mkdir ($dest | path dirname)
   $next | save --force --raw $dest
 
   # A config jj cannot parse would break every later command.
   let probe = (^jj --ignore-working-copy config list --repo | complete)
   if $probe.exit_code != 0 {
-    if ($"($dest).jj-ci.bak" | path exists) { cp $"($dest).jj-ci.bak" $dest } else { rm -f $dest }
+    if ($"($dest).jj-vet.bak" | path exists) { cp $"($dest).jj-vet.bak" $dest } else { rm -f $dest }
     error make { msg: $"rendered repo config was rejected by jj, restored the previous one:\n($probe.stderr | str trim)" }
   }
 
   if $existing == null {
-    info $"installed jj-ci block in ($dest)"
+    info $"installed jj-vet block in ($dest)"
   } else {
-    info $"refreshed jj-ci block in ($dest) \(.jj-ci.toml changed)"
+    info $"refreshed jj-vet block in ($dest) \(jj-vet.toml changed)"
   }
   true
 }
@@ -89,7 +89,7 @@ export def remove []: nothing -> bool {
   if not ($dest | path exists) { return false }
   let current = (open --raw $dest)
   if (extract $current) == null { return false }
-  cp $dest $"($dest).jj-ci.bak"
+  cp $dest $"($dest).jj-vet.bak"
   (strip $current | str trim) + "\n" | save --force --raw $dest
   true
 }

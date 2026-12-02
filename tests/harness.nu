@@ -6,8 +6,8 @@
 
 const ENTRY = path self "../mod.nu"
 
-const NAME = "jj-ci tests"
-const EMAIL = "tests@jj-ci.invalid"
+const NAME = "jj-vet tests"
+const EMAIL = "tests@jj-vet.invalid"
 
 # --- the sandbox ------------------------------------------------------------
 
@@ -16,7 +16,7 @@ const EMAIL = "tests@jj-ci.invalid"
 # case gets a directory of its own.
 export def sandbox []: nothing -> record {
   let root = (
-    $nu.temp-dir | path expand | path join $"jj-ci-tests-(random chars --length 8)"
+    $nu.temp-dir | path expand | path join $"jj-vet-tests-(random chars --length 8)"
   )
   let home = ($root | path join "home")
   let config = ($root | path join "jj-config.toml")
@@ -71,27 +71,27 @@ export def sandbox-env [box: record]: nothing -> record {
     GIT_COMMITTER_EMAIL: $EMAIL
     GIT_TERMINAL_PROMPT: "0"
 
-    JJ_CI_VCS: ""
+    JJ_VET_VCS: ""
   }
 }
 
-# --- running jj-ci ----------------------------------------------------------
+# --- running jj-vet ----------------------------------------------------------
 
 # The interpreter running the suite, by absolute path: the same spelling
-# `jj-ci install` writes into a hook, so the suite and the hooks exercise one
+# `jj-vet install` writes into a hook, so the suite and the hooks exercise one
 # entry point.
 export def self-cmd []: nothing -> list<string> {
   [$nu.current-exe "--no-config-file" ($ENTRY | path expand)]
 }
 
-export def jj-ci [dir: string, args: list<string>]: nothing -> record {
+export def jj-vet [dir: string, args: list<string>]: nothing -> record {
   cd $dir
   let cmd = (self-cmd)
   let r = (^($cmd | first) ...($cmd | skip 1) ...$args | complete)
   { code: $r.exit_code, out: (($r.stdout + $r.stderr) | plain) }
 }
 
-# jj-ci colours its output whether or not anything is watching, so every
+# jj-vet colours its output whether or not anything is watching, so every
 # assertion against its text reads the uncoloured form.
 export def plain []: string -> string {
   $in | ansi strip
@@ -151,7 +151,7 @@ export def make-executable [dir: string, name: string]: nothing -> nothing {
 
 # git records a symlink as a mode and a target rather than as a file, and what
 # a check is handed on the far side of a copy is a different question for a
-# symlink than for anything else. jj-ci's own `bin/jj-ci` is one.
+# symlink than for anything else. jj-vet's own `bin/jj-vet` is one.
 export def write-symlink [dir: string, link: string, target: string]: nothing -> nothing {
   let at = ($dir | path join $link)
   mkdir ($at | path dirname)
@@ -227,11 +227,11 @@ export def jj-policy-repo [dir: string, body: string]: nothing -> string {
 # --- policies ---------------------------------------------------------------
 
 export def policy [dir: string, body: string]: nothing -> nothing {
-  (($body | str trim) + "\n") | save --force --raw ($dir | path join ".jj-ci.toml")
+  (($body | str trim) + "\n") | save --force --raw ($dir | path join "jj-vet.toml")
 }
 
 export def header []: nothing -> string {
-  "[jj-ci]\nversion = 1\n"
+  "[jj-vet]\nversion = 1\n"
 }
 
 # Appends every description it is handed, so a case can assert exactly which
@@ -429,9 +429,9 @@ export def stale-interpreter [hook: string]: nothing -> nothing {
   $broken | save --force --raw $hook
 }
 
-# --- reading what jj-ci reported --------------------------------------------
+# --- reading what jj-vet reported --------------------------------------------
 
-# `jj-ci doctor` lays its report out as a padded key and a value. Read by key
+# `jj-vet doctor` lays its report out as a padded key and a value. Read by key
 # rather than matched as text, so the padding is free to change.
 export def doctor-field [out: string, key: string]: nothing -> string {
   $out
@@ -444,7 +444,7 @@ export def doctor-field [out: string, key: string]: nothing -> string {
   | str trim
 }
 
-# The line jj-ci printed about one check: a change id, the check's name, a mark
+# The line jj-vet printed about one check: a change id, the check's name, a mark
 # and how long it took. Empty when the check never reported at all.
 export def verdict-of [out: string, check: string]: nothing -> string {
   $out
@@ -502,7 +502,7 @@ export def assert-absent [p: string, what: string]: nothing -> nothing {
 }
 
 def noted [what: string]: nothing -> nothing {
-  if ($env | get -o JJ_CI_TEST_VERBOSE) == "1" {
+  if ($env | get -o JJ_VET_TEST_VERBOSE) == "1" {
     print $"      (ansi dark_gray)· ($what)(ansi reset)"
   }
 }

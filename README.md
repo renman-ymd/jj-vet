@@ -1,11 +1,11 @@
-# jj-ci
+# jj-vet
 
 Local checks for [jujutsu](https://docs.jj-vcs.dev) repositories: a pre-push
-gate and an on-demand CI runner, driven by a versioned `.jj-ci.toml` in each
+gate and an on-demand CI runner, driven by a versioned `jj-vet.toml` in each
 repository — and the same file, unchanged, running on GitHub Actions.
 
 The tool knows nothing about any language, formatter or test runner. A check is
-a command; jj-ci decides which revisions to run it on, materialises them, and
+a command; jj-vet decides which revisions to run it on, materialises them, and
 reports what happened.
 
 It also runs in a **plain git repository**, with no `.jj` anywhere and nobody on
@@ -31,15 +31,15 @@ has. `commit-msg` is there too, since a message is worth catching while
 
 ```bash
 cd some-jj-repo
-jj-ci init          # writes a commented .jj-ci.toml
-jj-ci init --detect # …or starts from a pre-commit / lefthook / hk config
-$EDITOR .jj-ci.toml
-jj ci               # run the push stage now
+jj-vet init          # writes a commented jj-vet.toml
+jj-vet init --detect # …or starts from a pre-commit / lefthook / hk config
+$EDITOR jj-vet.toml
+jj vet              # run the push stage now
 jj push             # run it, then publish
-jj-ci doctor        # what works here, and what does not
+jj-vet doctor        # what works here, and what does not
 ```
 
-A repository with no `.jj-ci.toml` is untouched: `jj push` there tugs the
+A repository with no `jj-vet.toml` is untouched: `jj push` there tugs the
 nearest bookmark forward and calls `jj git push`, much like the common alias it
 replaces.
 
@@ -47,15 +47,15 @@ In a git repository the shape is the same, with `git push` as the gate:
 
 ```bash
 cd some-git-repo
-jj-ci init
-jj-ci install       # writes the pre-push and commit-msg hooks
+jj-vet init
+jj-vet install       # writes the pre-push and commit-msg hooks
 git push            # runs the push stage, then publishes
 ```
 
 ## A policy, in miniature
 
 ```toml
-[jj-ci]
+[jj-vet]
 version = 1
 
 [filesets]
@@ -77,11 +77,11 @@ Every key, and two worked examples: [the config file](docs/config.md).
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: renman-ymd/jj-ci@v1
+- uses: renman-ymd/jj-vet@v1
 ```
 
 That runs the `ci` stage over what the event added. There is no install step —
-the action *is* the tool. A second action, `renman-ymd/jj-ci/plan@v1`, reads the
+the action *is* the tool. A second action, `renman-ymd/jj-vet/plan@v1`, reads the
 same file and emits the stage as a job matrix, so you can run one GitHub job per
 check without the list existing twice. See [the GitHub
 action](docs/github-actions.md).
@@ -91,8 +91,8 @@ action](docs/github-actions.md).
 | Page | Covers |
 | --- | --- |
 | [install.md](docs/install.md) | the module, the Nix flake, the two jj aliases, nushell completions |
-| [config.md](docs/config.md) | `.jj-ci.toml`: checks, stages, filesets, formatters |
-| [commands.md](docs/commands.md) | `jj push`, `jj ci`, `jj-ci checks`, tugging |
+| [config.md](docs/config.md) | `jj-vet.toml`: checks, stages, filesets, formatters |
+| [commands.md](docs/commands.md) | `jj push`, `jj vet`, `jj-vet checks`, tugging |
 | [git.md](docs/git.md) | driving a git repository: the hooks, and what differs |
 | [github-actions.md](docs/github-actions.md) | the action, the matrix, checkout depth |
 | [design.md](docs/design.md) | why it is shaped this way, how it runs things, prior art |
@@ -104,7 +104,7 @@ and tested against jj 0.45.1 and nushell 0.115.1. No colocated git repository is
 needed, unlike the git-worktree approaches this replaces.
 
 jj is required as a program, not as your version control system: in a git
-repository jj-ci keeps a jj repository of its own inside `.git`, and your
+repository jj-vet keeps a jj repository of its own inside `.git`, and your
 working tree never sees it.
 
 ## Prior art

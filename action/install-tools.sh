@@ -11,7 +11,7 @@ JJ_MINIMUM=0.44.0
 
 JJ_VERSION=${JJ_VERSION:-latest}
 NU_VERSION=${NU_VERSION:-latest}
-INSTALL_DIR=${INSTALL_DIR:-$RUNNER_TEMP/jj-ci-tools}
+INSTALL_DIR=${INSTALL_DIR:-$RUNNER_TEMP/jj-vet-tools}
 
 die() {
   printf '::error::%s\n' "$*" >&2
@@ -39,7 +39,7 @@ target_triple() {
       esac
       ;;
     *)
-      die "jj-ci runs on Linux and macOS runners; this one reports '$os'. bin/jj-ci is a symlink and the checks are nushell, neither of which survives a Windows runner intact."
+      die "jj-vet runs on Linux and macOS runners; this one reports '$os'. bin/jj-vet is a symlink and the checks are nushell, neither of which survives a Windows runner intact."
       ;;
   esac
 }
@@ -131,7 +131,7 @@ main() {
   local have
   have=$(jj --version | awk '{ print $2 }')
   if older_than "$have" "$JJ_MINIMUM"; then
-    die "jj $have is older than the $JJ_MINIMUM jj-ci needs (jj run --ignore-changes, --passthrough)"
+    die "jj $have is older than the $JJ_MINIMUM jj-vet needs (jj run --ignore-changes, --passthrough)"
   fi
 
   printf 'jj  %s\n' "$have"

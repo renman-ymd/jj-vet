@@ -1,9 +1,9 @@
 # Which version control system the user drives, and the two roots that follow
 # from it.
 #
-# Under jj the two are one path. Under git they differ: `.jj-ci.toml` and
+# Under jj the two are one path. Under git they differ: `jj-vet.toml` and
 # anything running with `workspace = true` belong to the git working tree,
-# while every jj command runs in the repository jj-ci keeps inside .git. Once a
+# while every jj command runs in the repository jj-vet keeps inside .git. Once a
 # command holds this record, nothing below it has to know which is which.
 
 use jj.nu
@@ -13,7 +13,7 @@ export def detect [override: string = ""]: nothing -> record {
   if (choose $override) == "jj" { jj-repo } else { git-repo }
 }
 
-# Where .jj-ci.toml lives, for the commands that only read it. Deliberately
+# Where jj-vet.toml lives, for the commands that only read it. Deliberately
 # stops short of preparing the git-side repository: listing a policy, or
 # writing one, should not create anything else.
 export def workspace-root [override: string = ""]: nothing -> string {
@@ -46,7 +46,7 @@ export def default-revset [repo: record]: nothing -> string {
 }
 
 # `jj fix` rewrites the commits it formats. Under git the rewritten ones would
-# exist only in jj-ci's own repository: no branch would move, the working tree
+# exist only in jj-vet's own repository: no branch would move, the working tree
 # would not change, and the next run would format the originals over again.
 export def require-fix [repo: record]: nothing -> nothing {
   if $repo.backend == "git" {
@@ -84,7 +84,7 @@ export def push-revset [targets: table]: nothing -> string {
 
 def choose [override: string]: nothing -> string {
   let want = (
-    if ($override | is-not-empty) { $override } else { $env | get -o JJ_CI_VCS | default "" }
+    if ($override | is-not-empty) { $override } else { $env | get -o JJ_VET_VCS | default "" }
   )
   if $want not-in ["" "jj" "git"] {
     error make --unspanned { msg: $"unknown vcs ($want): expected jj or git" }
@@ -106,7 +106,7 @@ def git-repo []: nothing -> record {
   { backend: "git", root: $root, git_dir: $git_dir, jj_root: (git ensure-shadow $git_dir $root) }
 }
 
-# jj-ci's own repository lives under .git, so standing inside it must not look
+# jj-vet's own repository lives under .git, so standing inside it must not look
 # like a jj repository the user asked about.
 def inside-git-dir [p: string]: nothing -> bool {
   ".git" in ($p | path split)

@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 
-# jj-ci's regression suite: throwaway repositories under a temp directory, one
+# jj-vet's regression suite: throwaway repositories under a temp directory, one
 # per case, driving the real entry point and asserting what comes back out.
 #
 #   nu --no-config-file tests/run.nu              every case
@@ -87,11 +87,11 @@ def main [
     $"nu (version | get version)"
     (^git --version | str trim | str replace "git version" "git")
   ]
-  print $"(ansi cyan_bold)jj-ci tests(ansi reset) — ($tools | str join ', ')"
+  print $"(ansi cyan_bold)jj-vet tests(ansi reset) — ($tools | str join ', ')"
   print $"  (ansi dark_gray)· ($box.root)(ansi reset)"
 
   let outcome = (
-    with-env ((harness sandbox-env $box) | merge { JJ_CI_TEST_VERBOSE: (if $verbose { "1" } else { "0" }) }) {
+    with-env ((harness sandbox-env $box) | merge { JJ_VET_TEST_VERBOSE: (if $verbose { "1" } else { "0" }) }) {
       run-groups $selected $box $keep
     }
   )
