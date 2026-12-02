@@ -17,6 +17,7 @@ export def execute [
 ]: nothing -> int {
   let tc = (toolchain resolve $cfg $repo.root ($repo.jj_root | path join ".jj" "jj-vet") $opts.no_cache)
   if ($tc.note | is-not-empty) { warn $"toolchain: ($tc.note)\n  checks run from PATH instead" }
+  if $tc.kind == "nix" { info $"checks run in the devShell ($tc.ref)" }
   let cfg = (toolchain apply $cfg $tc)
 
   let cache_dir = (cache dir $repo.jj_root)

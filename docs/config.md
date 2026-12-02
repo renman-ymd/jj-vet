@@ -15,6 +15,7 @@ a pre-commit, lefthook, hk or prek config already in the repository.
 [jj-vet]
 version = 1
 autodetect = false     # with no [checks], detect pre-commit/lefthook/hk/prek
+toolchain = "./nix#ci" # optional: a devShell every check runs in, where Nix is
 
 [filesets]             # rendered into jj's [fileset-aliases]
 SRC = 'root-glob:"src/**/*.ts" ~ root-glob:"**/node_modules/**"'
@@ -95,6 +96,35 @@ the matched paths.
 Nushell makes no promise of stability between minor versions, so Nushell code in
 a policy can break when the Nushell running jj-vet is upgraded; a check's cached
 passes are forgotten when it is.
+
+## The toolchain
+
+By default a check's programs come from your `PATH`, and `requires` says which
+ones it needs. `toolchain` names a Nix devShell instead, as a flake reference;
+one starting with `.` is relative to the repository root:
+
+```toml
+[jj-vet]
+toolchain = "./nix#ci"
+```
+
+Where Nix is installed, every check, `skip-if` and bootstrap then runs in that
+devShell's whole environment, as `nix develop` would give it, with your `PATH`
+after the devShell's own. jj-vet reads it once with `nix print-dev-env` and
+reuses it until the flake's `flake.nix` or `flake.lock` changes, or until you
+pass `--no-cache`. The devShell is part of each check's identity, so a lock
+bump forgets exactly the passes it should — the one thing the cache cannot see
+when tools come from `PATH`.
+
+Where Nix is not installed, on Windows for one, or where it cannot build the
+devShell, checks run from `PATH` as before, and the run says so; `--strict` does
+not fail on that, but a program missing from `PATH` still fails a strict run.
+Nix is never required.
+
+One cost to know: in a jj repository without `.git`, Nix copies a flake's whole
+directory into its store, `.jj/` included, each time the flake changes. A
+devShell in a flake of its own, in a subdirectory such as `./nix`, copies only
+that; jj-vet warns when it is about to copy `.jj/`.
 
 ## Stages
 

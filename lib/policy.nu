@@ -10,7 +10,7 @@ export const FILE = "jj-vet.toml"
 export const FORMAT_KEYS = [command patterns enabled line-range-arg run-tool-if-zero-line-ranges]
 
 const TOP_KEYS = [jj-vet filesets bootstrap format checks]
-const META_KEYS = [version autodetect]
+const META_KEYS = [version autodetect toolchain]
 const CHECK_KEYS = [
   command stages scope input paths pass-files requires skip-if skip-reason enabled cache doc
   workspace
@@ -43,6 +43,10 @@ export def read [file: string]: nothing -> record {
     warn $"($file) declares version ($version); this jj-vet understands 1"
   }
   let autodetect = ($meta | get -o autodetect | default false)
+  let toolchain = ($meta | get -o toolchain)
+  if $toolchain != null and (($toolchain | describe) != "string" or ($toolchain | str trim | is-empty)) {
+    error make { msg: $"($file): [jj-vet] toolchain must be a flake reference to a devShell, e.g. \"./nix#ci\"" }
+  }
 
   let declared = ($doc | get -o checks | default {})
   let source = (if ($declared | is-empty) and $autodetect {
@@ -58,6 +62,7 @@ export def read [file: string]: nothing -> record {
     hash: ($raw | hash sha256 | str substring 0..15)
     version: $version
     autodetect: $autodetect
+    toolchain: $toolchain
     filesets: $filesets
     bootstrap: $bootstrap
     format: (normalize-format ($doc | get -o format | default {}) $file)

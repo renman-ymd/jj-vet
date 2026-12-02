@@ -2,17 +2,106 @@
 # policy becomes a process: a check, its skip-if and the bootstrap all go
 # through `argv` and `spawn`.
 
+use log.nu [warn]
 use policy.nu [runs-nu]
 
-# For now always the machine's PATH. `apply` folds what the toolchain is into
-# each check's identity, so that a pass is not reused across toolchains.
+# Variables `nix develop` itself leaves alone: they describe the build sandbox,
+# not the tools.
+const IGNORED = [
+  BASHOPTS HOME NIX_BUILD_TOP NIX_ENFORCE_PURITY NIX_LOG_FD NIX_REMOTE PPID SHELL SHELLOPTS
+  SSL_CERT_FILE NIX_SSL_CERT_FILE TEMP TEMPDIR TERM TMP TMPDIR TZ UID PWD OLDPWD SHLVL
+]
+
+# The machine's PATH, unless the policy names a devShell and Nix is here to
+# build it. A devShell that cannot be had falls back to PATH, saying why in
+# `note`. `apply` folds the toolchain into each check's identity, so that a pass
+# is never reused across toolchains.
 export def resolve [
   cfg: record
   root: string # the repository root, which a relative reference starts from
   state: string # where jj-vet keeps state for this repository
   fresh: bool # ignore anything remembered
 ]: nothing -> record {
-  { kind: "path", ref: null, env: {}, hash: "", note: "" }
+  if ($cfg | get -o toolchain) == null { return (on-path "") }
+  if (which nix | is-empty) {
+    return (on-path $"the policy names the devShell ($cfg.toolchain), and Nix is not installed here")
+  }
+
+  let ref = (absolute-ref $cfg.toolchain $root)
+  let saved = ($state | path join "toolchain" $"(key $ref).json")
+  let vars = (if (not $fresh) and ($saved | path exists) {
+    open $saved
+  } else {
+    warn-on-copy $cfg.toolchain $ref
+    let r = (
+      ^nix --extra-experimental-features "nix-command flakes" print-dev-env --json $ref
+      | complete
+    )
+    if $r.exit_code != 0 {
+      let why = ($r.stderr | str trim | lines | last 5 | str join "\n  ")
+      return (on-path $"nix could not build the devShell ($cfg.toolchain):\n  ($why)")
+    }
+    let v = ($r.stdout | from json | get variables)
+    mkdir ($saved | path dirname)
+    $v | to json --raw | save --force --raw $saved
+    $v
+  })
+
+  let exported = (
+    $vars
+    | transpose name v
+    | where { |r| $r.v.type == "exported" and $r.name not-in $IGNORED }
+    | reduce --fold {} { |r, acc| $acc | insert $r.name $r.v.value }
+  )
+  let shell_path = ($exported | get -o PATH | default "" | split row (char esep) | where { |p| $p != "" })
+  {
+    kind: "nix"
+    ref: $cfg.toolchain
+    env: ($exported | reject -o PATH | insert PATH ($shell_path ++ $env.PATH))
+    hash: ($exported | to json --raw | hash sha256 | str substring 0..15)
+    note: ""
+  }
+}
+
+def on-path [note: string]: nothing -> record {
+  { kind: "path", ref: null, env: {}, hash: "", note: $note }
+}
+
+# A reference starting with `.` is relative to the repository root. Nix reads a
+# bare absolute path as git+file when it sits in a git work tree, copying only
+# tracked files, and as path: otherwise, copying the whole directory.
+def absolute-ref [given: string, root: string]: nothing -> string {
+  if not ($given | str starts-with ".") { return $given }
+  let parts = ($given | split row "#")
+  let dir = ($root | path join ($parts | first) | path expand)
+  [$dir] ++ ($parts | skip 1) | str join "#"
+}
+
+# In a jj repository without .git, that whole directory includes .jj/.
+def warn-on-copy [given: string, ref: string]: nothing -> nothing {
+  let dir = ($ref | split row "#" | first)
+  if not (($dir | path join ".jj") | path exists) or (in-git-tree $dir) { return }
+  warn ($"($given) is a path flake, so Nix copies all of ($dir), .jj/ included, each time it changes."
+    + "\n  A devShell in a flake of its own, in a subdirectory such as ./nix#ci, copies only that.")
+}
+
+def in-git-tree [dir: string]: nothing -> bool {
+  let parts = ($dir | path split)
+  0..(($parts | length) - 1)
+  | each { |i| $parts | first ($i + 1) | path join | path join ".git" }
+  | any { |p| $p | path exists }
+}
+
+# The flake's own files are what can change the shell, and its lock pins the
+# rest; --no-cache evaluates it again regardless.
+def key [ref: string]: nothing -> string {
+  let dir = ($ref | split row "#" | first)
+  let files = (
+    ["flake.nix" "flake.lock"]
+    | each { |f| $dir | path join $f }
+    | each { |f| if ($f | path exists) { open --raw $f | hash sha256 } else { "absent" } }
+  )
+  [$ref $nu.os-info.name $nu.os-info.arch ...$files] | str join "\n" | hash sha256 | str substring 0..15
 }
 
 export def apply [cfg: record, tc: record]: nothing -> record {

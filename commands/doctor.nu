@@ -99,6 +99,11 @@ def policy-report [repo: record]: nothing -> int {
   line "repo config" $rendered
 
   let tc = (toolchain resolve $cfg $repo.root ($repo.jj_root | path join ".jj" "jj-vet") false)
+  line "toolchain" (
+    if $tc.kind == "nix" { $"the devShell ($tc.ref)" } else if ($tc.note | is-empty) { "PATH" } else {
+      $"PATH — ($tc.note)"
+    }
+  )
   let missing = ($cfg.checks | each { |c| toolchain missing $c $tc } | flatten | uniq)
   line "missing tools" (if ($missing | is-empty) { "none" } else { $missing | str join ", " })
   0

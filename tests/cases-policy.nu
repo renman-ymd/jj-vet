@@ -114,6 +114,45 @@ cache = false
     }
 
     {
+      name: "a policy's devShell is where its checks run, read once from Nix"
+      skip: {|ctx| no-nix-here }
+      run: {|ctx|
+        let shell = (stub-shell $ctx.dir false)
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") (shell-policy))
+
+        with-env { PATH: ($env.PATH | prepend $shell.bin) } {
+          let first = (jj-vet $work [vet])
+          assert-ok $first "the check passes, given the devShell's tool and variable"
+          assert-in "devShell ./nix#ci" $first.out "saying where it ran"
+          assert-eq (recorded $shell.calls | length) 1 "Nix was asked once"
+
+          assert-ok (jj-vet $work [vet]) "a second run passes"
+          assert-eq (recorded $shell.calls | length) 1 "from the environment it remembered"
+
+          assert-ok (jj-vet $work [vet --no-cache]) "--no-cache passes too"
+          assert-eq (recorded $shell.calls | length) 2 "having asked Nix again"
+        }
+      }
+    }
+
+    {
+      name: "a devShell Nix cannot build falls back to PATH, saying so"
+      skip: {|ctx| no-nix-here }
+      run: {|ctx|
+        let shell = (stub-shell $ctx.dir true)
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") (shell-policy))
+
+        with-env { PATH: ($env.PATH | prepend $shell.bin) } {
+          let r = (jj-vet $work [vet])
+          assert-in "checks run from PATH instead" $r.out "the fallback is announced"
+          assert-in "no such devShell" $r.out "with what Nix said"
+          (assert-in "not on PATH: only-in-the-shell" (verdict-of $r.out "inside")
+            "and a tool only the devShell had is missing from PATH")
+        }
+      }
+    }
+
+    {
       name: "--only runs the named checks and no others"
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check) + (failing-check)))
@@ -292,4 +331,52 @@ cache = false
       }
     }
   ]
+}
+
+# Nix does not run on Windows, so jj-vet never asks it for a devShell there.
+def no-nix-here []: nothing -> any {
+  if (is-windows) { "Nix does not run on Windows, which always uses PATH" } else { null }
+}
+
+def shell-policy []: nothing -> string {
+  r#'
+[jj-vet]
+version = 1
+toolchain = "./nix#ci"
+
+[checks.inside]
+command = "if $env.JJ_VET_TEST_SHELL? != 'yes' { exit 1 }"
+requires = ["only-in-the-shell"]
+cache = false
+'#
+}
+
+# A `nix` on PATH that answers print-dev-env the way Nix does, with a PATH that
+# holds a tool nothing else has and one exported variable, and logs each call.
+def stub-shell [dir: string, fails: bool]: nothing -> record {
+  let bin = ($dir | path join "stub-bin")
+  let tools = ($dir | path join "shell-tools")
+  let calls = ($dir | path join "nix-calls.log")
+  let env_json = ({
+    bashFunctions: {}
+    variables: {
+      PATH: { type: "exported", value: $tools }
+      JJ_VET_TEST_SHELL: { type: "exported", value: "yes" }
+      HOME: { type: "exported", value: "/homeless-shelter" }
+      out: { type: "var", value: "/nix/store/not-a-real-path" }
+    }
+  } | to json --raw)
+
+  write-files $tools { "only-in-the-shell": "#!/bin/sh\nexit 0\n" }
+  make-executable $tools "only-in-the-shell"
+  write-files $bin {
+    nix: ([
+      "#!/bin/sh"
+      $"echo \"$*\" >> '($calls)'"
+      (if $fails { "echo 'error: no such devShell' >&2; exit 1" } else { "" })
+      $"cat <<'EOF'\n($env_json)\nEOF"
+    ] | str join "\n")
+  }
+  make-executable $bin "nix"
+  { bin: $bin, calls: $calls }
 }
