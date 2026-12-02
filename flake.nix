@@ -40,13 +40,23 @@
       });
 
       # What jj-vet.toml's own checks need beyond jj, git and the nu running
-      # them: its `toolchain`, so that shellcheck comes from here wherever Nix
-      # does, and from PATH on Windows.
-      devShells = forAllSystems (system: {
-        ci = nixpkgs.legacyPackages.${system}.mkShellNoCC {
-          packages = [ nixpkgs.legacyPackages.${system}.shellcheck ];
-        };
-      });
+      # them: its `toolchain`, so that shellcheck and Hugo come from here
+      # wherever Nix does, and from PATH on Windows.
+      devShells = forAllSystems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        {
+          ci = pkgs.mkShellNoCC {
+            packages = [
+              pkgs.shellcheck
+              pkgs.hugo
+            ];
+            HUGO_THEMESDIR = pkgs.callPackage ./nix/hugo-themes.nix { };
+          };
+        }
+      );
 
       # The regression suite against the package, one check per group of
       # tests/run.nu, so that they build in parallel and fail by name. A group
