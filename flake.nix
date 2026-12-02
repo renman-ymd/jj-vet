@@ -8,8 +8,8 @@
     let
       inherit (nixpkgs) lib;
 
-      # The release this tree follows; main is ahead of the tag.
-      release = "1.0.0";
+      # The release this tree follows: the last of jj-ci, kept on v1.x.
+      release = "1.2.1";
       date = builtins.match "(.{4})(.{2})(.{2}).*" self.lastModifiedDate;
       version = "${release}-unstable-${lib.concatStringsSep "-" date}";
 
