@@ -114,6 +114,25 @@ cache = false
     }
 
     {
+      name: "Nushell code resolves a relative path from the revision, not from jj-vet"
+      run: {|ctx|
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + r#'
+[filesets]
+NU = 'root-glob:"**/*.nu"'
+
+[checks.parse]
+command = "for f in $files { nu-check --debug $f }"
+paths = ["NU"]
+cache = false
+'#))
+        write-files $work { "a.nu": "def main [] { 1 }\n" }
+
+        assert-ok (jj-vet $work [vet]) "nu-check finds a relative path in an isolated copy"
+        assert-ok (jj-vet $work [vet --here]) "and in the working copy"
+      }
+    }
+
+    {
       name: "a policy's devShell is where its checks run, read once from Nix"
       skip: {|ctx| no-nix-here }
       run: {|ctx|

@@ -154,6 +154,9 @@ export def spawn [
 ]: nothing -> record {
   let started = (date now)
   let result = (with-env $tc.env {
+    # Script mode sets these for jj-vet's own file, and a child nu that
+    # inherits them resolves relative paths, as nu-check does, from there.
+    hide-env -i CURRENT_FILE FILE_PWD PROCESS_PATH
     cd $cwd
     if $verbose {
       # `complete` would capture the output --verbose exists to stream.

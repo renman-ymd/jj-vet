@@ -233,7 +233,3 @@ def main [...files: string] {
   }
 }
 ```
-
-In Nushell code written in the policy itself, give `nu-check` an absolute
-path, as in `nu-check ($file | path expand)`: it resolves a relative one
-against jj-vet's own directory rather than the copy being checked.
