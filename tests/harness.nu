@@ -87,7 +87,17 @@ export def sandbox-env [box: record]: nothing -> record {
 # `jj-vet install` writes into a hook, so the suite and the hooks exercise one
 # entry point.
 export def self-cmd []: nothing -> list<string> {
-  [$nu.current-exe "--no-config-file" ($ENTRY | path expand)]
+  [$nu.current-exe "--no-config-file" (entry)]
+}
+
+# The source tree beside this file, or the packaged copy the flake's checks
+# name in JJ_VET_TEST_ENTRY: the same cases, run against what ships.
+export def entry []: nothing -> string {
+  $env | get -o JJ_VET_TEST_ENTRY | default ($ENTRY | path expand)
+}
+
+export def packaged []: nothing -> bool {
+  ($env | get -o JJ_VET_TEST_ENTRY) != null
 }
 
 export def jj-vet [dir: string, args: list<string>]: nothing -> record {

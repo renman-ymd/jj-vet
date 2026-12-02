@@ -85,9 +85,10 @@ jobs:
           nu-version: ${{ matrix.pin.nu }}
           nix: false
 
-  # The Nix install, built and run on each system the flake exposes. `nix flake
-  # check` only looks at the system it runs on, so a system with no runner here
-  # would be one the flake offers and nothing has ever built.
+  # The Nix install, built on each system the flake exposes, and the whole
+  # regression suite run against it there, in the build sandbox on Linux.
+  # `nix flake check` only looks at the system it runs on, so a system with no
+  # runner here would be one the flake offers and nothing has ever built.
   #
   # The arm64 Linux runner is named by version because it has no `-latest`
   # label.
@@ -109,7 +110,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: cachix/install-nix-action@v31
+      # The same commit the action pins, v32.1.0.
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877
 
       - run: nix flake check --print-build-logs
 

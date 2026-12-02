@@ -48,12 +48,24 @@
         };
       });
 
-      checks = forAllSystems (system: {
-        package = self.packages.${system}.default;
-        smoke = nixpkgs.legacyPackages.${system}.callPackage ./nix/smoke-test.nix {
-          jj-vet = self.packages.${system}.default;
-        };
-      });
+      # The regression suite against the package, one check per group of
+      # tests/run.nu, so that they build in parallel and fail by name. A group
+      # added there is run by CI's checks job either way, and belongs here too.
+      checks = forAllSystems (
+        system:
+        {
+          package = self.packages.${system}.default;
+        }
+        // lib.genAttrs' [ "git" "jj" "both" "policy" "setup" ] (
+          group:
+          lib.nameValuePair "tests-${group}" (
+            nixpkgs.legacyPackages.${system}.callPackage ./nix/tests.nix {
+              inherit group;
+              jj-vet = self.packages.${system}.default;
+            }
+          )
+        )
+      );
 
       homeModules.default = import ./nix/home-manager.nix { inherit version; };
     };

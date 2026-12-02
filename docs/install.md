@@ -76,7 +76,8 @@ nix run github:renman-ymd/jj-vet -- doctor
 | `packages.<system>.default` | `bin/jj-vet`, and the nushell module in `share/jj-vet` |
 | `overlays.default` | `pkgs.jj-vet`, built against the jj and git of the nixpkgs it is applied to |
 | `homeModules.default` | a home-manager module, `programs.jj-vet` |
-| `checks.<system>` | the package, and a run of it in a jj and in a git repository |
+| `devShells.<system>.ci` | what this repository's own checks need: its policy's `toolchain` |
+| `checks.<system>` | the package, and the whole regression suite run against it, one check per group |
 
 The package brings its own jj and git. Every call jj-vet makes names them by
 store path, so the executable, the nushell module and a git hook all work with

@@ -276,6 +276,35 @@ stages = ["push", "ci"]
         assert-in "jj-ci, jj-vet's former name" $r.out "and says whose block it is"
       }
     }
+
+    {
+      name: "the package finds its own jj and git, with neither on PATH"
+      skip: {|ctx| if (packaged) { null } else { "only the package names jj and git by store path" } }
+      run: {|ctx|
+        let work = (git-repo ($ctx.dir | path join "repo"))
+        policy $work ((header) + (passing-check))
+        git-commit $work "feat: policy"
+
+        let nowhere = ($ctx.dir | path join "empty-path")
+        mkdir $nowhere
+        let r = (with-env { PATH: [$nowhere] } { jj-vet $work [vet] })
+        assert-ok $r "a git repository is checked with nothing on PATH"
+        assert ((verdict-of $r.out "fine") != "") "through jj-vet's own jj"
+      }
+    }
+
+    {
+      name: "the packaged Nushell module answers to jj-vet"
+      skip: {|ctx| if (packaged) { null } else { "the source tree's directory is named for wherever it was cloned" } }
+      run: {|ctx|
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check)))
+        cd $work
+        let module = (entry | path dirname)
+        let r = (^$nu.current-exe --no-config-file -c $"use r#'($module)'#; jj-vet checks --json" | complete)
+        assert-eq $r.exit_code 0 "`use` of the packaged directory loads"
+        assert-eq ($r.stdout | from json | get check) ["fine"] "and its commands carry the jj-vet prefix"
+      }
+    }
   ]
 }
 
