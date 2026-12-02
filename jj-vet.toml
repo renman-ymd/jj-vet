@@ -14,6 +14,8 @@
 
 [jj-vet]
 version = 1
+# shellcheck, from the flake's devShell where Nix is; from PATH where it is not.
+toolchain = ".#ci"
 
 [filesets]
 NU = 'root-glob:"**/*.nu"'
@@ -76,9 +78,10 @@ stages = ["push", "ci"]
 # No --shell: the scripts carry a bash shebang and shellcheck reads it. Forcing
 # sh would report every array and every `local` as an error.
 #
-# Skipped, with a reason, on a machine without shellcheck — which is most of
-# them, and is the point of `requires`. `jj vet --strict`, which the action runs,
-# turns that skip into a failure.
+# Wherever Nix is, shellcheck comes from the devShell named above. Elsewhere it
+# is skipped, with a reason, on a machine without it, which is the point of
+# `requires`; `jj vet --strict`, which the action runs, turns that skip into a
+# failure.
 [checks.shellcheck]
 command = ["shellcheck"]
 paths = ["SHELL"]

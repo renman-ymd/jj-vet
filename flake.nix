@@ -36,6 +36,15 @@
         };
       });
 
+      # What jj-vet.toml's own checks need beyond jj, git and the nu running
+      # them: its `toolchain`, so that shellcheck comes from here wherever Nix
+      # does, and from PATH on Windows.
+      devShells = forAllSystems (system: {
+        ci = nixpkgs.legacyPackages.${system}.mkShellNoCC {
+          packages = [ nixpkgs.legacyPackages.${system}.shellcheck ];
+        };
+      });
+
       checks = forAllSystems (system: {
         package = self.packages.${system}.default;
         smoke = nixpkgs.legacyPackages.${system}.callPackage ./nix/smoke-test.nix {

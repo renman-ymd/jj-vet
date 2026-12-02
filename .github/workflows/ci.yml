@@ -20,8 +20,8 @@ jobs:
   # right amount here: these checks judge a tree, not a history.
   #
   # shellcheck lints the action's bash scripts, the same files on every
-  # platform, so the Windows runners, whose images do not ship it, run the rest
-  # of the stage.
+  # platform. It comes from the policy's devShell, so the runners Nix cannot be
+  # installed on, Windows and Intel macOS, run the rest of the stage.
   checks:
     name: checks (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -34,6 +34,7 @@ jobs:
           - os: ubuntu-24.04-arm
           - os: macos-latest
           - os: macos-15-intel
+            only: parse,load,toml,yaml,docs,tests
           - os: windows-latest
             only: parse,load,toml,yaml,docs,tests
           - os: windows-11-arm
@@ -42,13 +43,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # The ubuntu images ship shellcheck and the macOS ones do not. Under
-      # strict, a check that cannot run is a failure, so it is installed rather
-      # than skipped.
-      - name: Install shellcheck
-        if: runner.os == 'macOS'
-        run: brew install shellcheck
-
+      # On Linux and macOS the action installs Nix for the policy's devShell,
+      # which is where shellcheck comes from: the same path a user's runner
+      # takes, proven here on every push.
       - uses: ./
         with:
           only: ${{ matrix.only || '' }}
@@ -61,7 +58,8 @@ jobs:
   # ships.
   #
   # `only: tests` because the rest of the stage judges a tree and has nothing
-  # to say about which versions are installed.
+  # to say about which versions are installed, and `nix: false` because the
+  # suite needs nothing from the devShell, and Nix would cost each job a minute.
   versions:
     name: tests (jj ${{ matrix.pin.jj }}, nu ${{ matrix.pin.nu }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -85,6 +83,7 @@ jobs:
           only: tests
           jj-version: ${{ matrix.pin.jj }}
           nu-version: ${{ matrix.pin.nu }}
+          nix: false
 
   # The Nix install, built and run on each system the flake exposes. `nix flake
   # check` only looks at the system it runs on, so a system with no runner here
@@ -143,6 +142,7 @@ jobs:
       - uses: ./
         with:
           stage: commits
+          nix: false
 
   # The fan-out path this repository does not itself use. Without this it would
   # ship having never run.
