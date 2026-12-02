@@ -106,6 +106,12 @@ privileges, concurrency, draft-skipping, permissions. `jj-vet.toml` says *what*
 runs; the workflow says *where*. Putting toolchain setup in the TOML would be a
 workflow DSL rebuilt inside a config file.
 
+The one exception is a Nix devShell. A policy may name one as its
+[`toolchain`](./config.md#the-toolchain) — an environment defined in Nix, not a
+list of setup steps — and then the action installs Nix itself on a Linux or
+macOS runner that has none, so the checks run in that devShell there too. Set
+the `nix` input to `false` to skip that and run from `PATH` instead.
+
 `[bootstrap]` covers the one piece of setup that really is just a command, and
 it runs *inside* the copy `jj run` checks out — which has no `node_modules`. A
 workflow that also installs at the repository root therefore pays for it twice;
@@ -125,6 +131,7 @@ either let `bootstrap` do it, or mark the checks `workspace = true`.
 | `working-directory` | `.` | where the checkout is |
 | `jj-version`, `nu-version` | `latest` | a version, `latest`, or `preinstalled` |
 | `token` | `github.token` | reads the release tags, to dodge the anonymous API limit |
+| `nix` | `true` | install Nix for the policy's devShell on a Linux or macOS runner without it |
 
 Both tools are installed from their own release archives, so nothing is
 compiled and no other action is involved. Pin them if you would rather a jj
