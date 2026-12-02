@@ -10,7 +10,7 @@ use $"($LIB)/log.nu" [err, info]
 # script, nushell prints the return value, so a shell redirect still works.
 export def invoke [shell: string, vet_alias: string, push_alias: string]: nothing -> string {
   if $shell not-in ["nushell" "nu"] {
-    info "the flags are listed at https://renman-ymd.github.io/jj-vet/reference/commands/; other shells are a small script away"
+    info "every command and flag is listed at https://renman-ymd.github.io/jj-vet/reference/commands/"
     error make --unspanned { msg: $"no completions for ($shell) — jj-vet ships nushell only" }
   }
   (template)

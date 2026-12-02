@@ -93,7 +93,7 @@ export def resolve [prefix: string]: nothing -> string {
 export def repo-config-path []: nothing -> string {
   let r = (^$JJ --ignore-working-copy config path --repo | complete)
   if $r.exit_code != 0 {
-    error make { msg: $"could not locate the repo config:\n($r.stderr | str trim)" }
+    error make { msg: $"could not find this repository's jj configuration file:\n($r.stderr | str trim)" }
   }
   $r.stdout | str trim
 }

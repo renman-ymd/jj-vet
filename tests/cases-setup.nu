@@ -197,6 +197,39 @@ stages = ["push", "ci"]
     }
 
     {
+      name: "run as a script, every command has the help it has in the module"
+      run: {|ctx|
+        let script = ([
+          $"const ENTRY = r#'(entry)'#"
+          "source $ENTRY"
+          "use $ENTRY"
+          "let module = (scope modules | where { |m| ($m.file | path expand) == ($ENTRY | path expand) } | first)"
+          "let exported = ($module.commands | get name | where { |n| $n != $module.name })"
+          "let wanted = ($exported ++ ($exported | each { |n| $'main ($n)' }))"
+          "let found = (scope commands | where name in $wanted | each { |c| {"
+          "  name: $c.name"
+          "  description: $c.description"
+          "  params: ($c.signatures | values | first | where parameter_type not-in [input output])"
+          "} })"
+          "{ exported: $exported, found: $found } | to json --raw"
+        ] | str join "\n")
+        let r = (^$nu.current-exe --no-config-file -c $script | complete)
+        assert-eq $r.exit_code 0 "the module and the script load side by side"
+
+        let got = ($r.stdout | from json)
+        let by_name = ($got.found | reduce --fold {} { |c, acc| $acc | insert $c.name $c })
+        for name in $got.exported {
+          let command = ($by_name | get $name)
+          let wrapper = ($by_name | get -o $"main ($name)")
+          assert ($wrapper != null) $"($name) can be run as a script"
+          assert ($command.description | is-not-empty) $"($name) has a description"
+          assert-eq $wrapper.description $command.description $"main ($name) describes itself as ($name) does"
+          assert-eq $wrapper.params $command.params $"main ($name) has the parameters of ($name)"
+        }
+      }
+    }
+
+    {
       name: "policy prints a file's policy with every default applied, with no repository"
       run: {|ctx|
         let dir = ($ctx.dir | path join "plain")

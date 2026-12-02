@@ -68,7 +68,7 @@ export def ensure [cfg: record]: nothing -> bool {
   let probe = (^$JJ --ignore-working-copy config list --repo | complete)
   if $probe.exit_code != 0 {
     if ($"($dest).jj-vet.bak" | path exists) { cp $"($dest).jj-vet.bak" $dest } else { rm -f $dest }
-    error make { msg: $"rendered repo config was rejected by jj, restored the previous one:\n($probe.stderr | str trim)" }
+    error make { msg: $"jj refused the configuration rendered from jj-vet.toml, so the previous one is back in place:\n($probe.stderr | str trim)" }
   }
 
   if $existing == null {
