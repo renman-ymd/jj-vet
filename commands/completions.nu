@@ -3,15 +3,17 @@
 # overwrites its own file and knows nothing of aliases, hence a second one.
 
 const LIB = path self "../lib"
-use $"($LIB)/log.nu" [err, info]
 
 # Returns the module rather than printing it, so that as a nushell command it
 # can be piped: `jj-vet completions nushell | save ~/.config/nushell/…`. Run as a
 # script, nushell prints the return value, so a shell redirect still works.
 export def invoke [shell: string, vet_alias: string, push_alias: string]: nothing -> string {
   if $shell not-in ["nushell" "nu"] {
-    info "every command and flag is listed at https://renman-ymd.github.io/jj-vet/reference/commands/"
-    error make --unspanned { msg: $"no completions for ($shell) — jj-vet ships nushell only" }
+    error make --unspanned {
+      msg: $"jj-vet has no completions for ($shell)."
+      code: "jj-vet::args::invalid"
+      help: "Only nushell is supported. Every command and flag is listed at https://renman-ymd.github.io/jj-vet/reference/commands/"
+    }
   }
   (template)
   | str replace --all "@COMPLETERS@" (completers)

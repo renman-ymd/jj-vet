@@ -113,6 +113,12 @@ export def plain []: string -> string {
   $in | ansi strip
 }
 
+# Nushell wraps an error it renders to the terminal's width, or to 80 columns
+# with none, so a phrase can straddle two lines. This joins them back.
+export def unwrapped []: string -> string {
+  $in | str replace --all --regex '\n[ \t]*' ' '
+}
+
 # --- git ---------------------------------------------------------------------
 
 # Named away from `git` so that nothing in a case file can reach the external

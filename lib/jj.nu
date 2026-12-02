@@ -13,7 +13,13 @@ const TUG_TARGET = 'heads(::@ & ~description(exact:""))'
 
 export def root []: nothing -> string {
   let r = (^$JJ --ignore-working-copy root | complete)
-  if $r.exit_code != 0 { error make { msg: "not inside a jj repository" } }
+  if $r.exit_code != 0 {
+    error make --unspanned {
+      msg: "Not inside a jj repository."
+      code: "jj-vet::repo::not_found"
+      help: "Run this from inside a jj or git repository."
+    }
+  }
   $r.stdout | str trim
 }
 
@@ -28,7 +34,11 @@ export def revisions [revset: string]: nothing -> table {
     | complete
   )
   if $r.exit_code != 0 {
-    error make { msg: $"jj rejected the revset ($revset):\n($r.stderr | str trim)" }
+    error make --unspanned {
+      msg: $"jj rejected the revset ($revset)."
+      code: "jj-vet::jj::revset"
+      help: $"jj said: ($r.stderr | str trim)"
+    }
   }
   $r.stdout
   | lines
@@ -48,7 +58,11 @@ export def changed-files [revset: string, filesets: list<string> = []]: nothing 
     ^$JJ --ignore-working-copy diff --no-pager -r $revset --name-only ...$filesets | complete
   )
   if $r.exit_code != 0 {
-    error make { msg: $"jj diff failed for ($revset):\n($r.stderr | str trim)" }
+    error make --unspanned {
+      msg: $"Could not list the files ($revset) changes."
+      code: "jj-vet::jj::failed"
+      help: $"jj said: ($r.stderr | str trim)"
+    }
   }
   $r.stdout | lines | where { |l| ($l | str trim) != "" }
 }
@@ -93,7 +107,11 @@ export def resolve [prefix: string]: nothing -> string {
 export def repo-config-path []: nothing -> string {
   let r = (^$JJ --ignore-working-copy config path --repo | complete)
   if $r.exit_code != 0 {
-    error make { msg: $"could not find this repository's jj configuration file:\n($r.stderr | str trim)" }
+    error make --unspanned {
+      msg: "Could not find this repository's jj configuration file."
+      code: "jj-vet::jj::failed"
+      help: $"jj said: ($r.stderr | str trim)"
+    }
   }
   $r.stdout | str trim
 }

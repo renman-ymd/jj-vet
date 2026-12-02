@@ -13,7 +13,9 @@ export def require-nushell []: nothing -> nothing {
   let have = (version)
   if (older [$have.major $have.minor $have.patch] $NUSHELL_FLOOR) {
     error make --unspanned {
-      msg: $"jj-vet needs nushell ($NUSHELL_FLOOR | str join '.') or later, and this is ($have.version)"
+      msg: $"jj-vet needs Nushell ($NUSHELL_FLOOR | str join '.') or later, and this is ($have.version)."
+      code: "jj-vet::version::unsupported"
+      help: "The floor follows the three latest minor releases of Nushell. Run jj-vet with a newer nu."
     }
   }
 }
@@ -23,11 +25,19 @@ export def require-jj []: nothing -> nothing {
   let text = (try { ^$JJ --version | str trim } catch { "" })
   let found = ($text | parse --regex '(\d+)\.(\d+)\.(\d+)' | get -o 0)
   if $found == null {
-    error make --unspanned { msg: $"jj-vet needs jj ($floor) or later, and could not run ($JJ) --version" }
+    error make --unspanned {
+      msg: $"jj-vet could not run `($JJ) --version`."
+      code: "jj-vet::version::unsupported"
+      help: $"jj-vet needs jj ($floor) or later on PATH."
+    }
   }
   let have = ([$found.capture0 $found.capture1 $found.capture2] | into int)
   if (older $have $JJ_FLOOR) {
-    error make --unspanned { msg: $"jj-vet needs jj ($floor) or later, and this is ($text)" }
+    error make --unspanned {
+      msg: $"jj-vet needs jj ($floor) or later, and this is ($text)."
+      code: "jj-vet::version::unsupported"
+      help: "Install a newer jj, or put one ahead of this one on PATH."
+    }
   }
 }
 

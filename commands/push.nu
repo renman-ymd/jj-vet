@@ -19,9 +19,11 @@ export def invoke [self_cmd: list<string>, rest: list<string>]: nothing -> int {
   # git publishes through its own command, and gates it with the hook jj-vet
   # installs; there is no `jj git push` here to wrap.
   if $repo.backend == "git" {
-    err "this is a git repository — push with `git push`, which the pre-push hook gates"
-    info "run `jj-vet install` if that hook is not in place yet"
-    return 1
+    error make --unspanned {
+      msg: "This is a git repository, which jj push does not publish."
+      code: "jj-vet::repo::unsupported"
+      help: "Push with `git push`, which the pre-push hook gates. Run `jj-vet install` if the hook is not in place yet."
+    }
   }
 
   cd $repo.root

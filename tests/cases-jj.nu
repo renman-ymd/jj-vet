@@ -282,7 +282,9 @@ stages = ["ci"]
 
         let r = (jj-vet $work [vet --stage ci])
         assert-fails $r "vet refuses to run"
-        assert-in "already declares [fix.tools] or [fileset-aliases]" $r.out "saying what collides"
+        (assert-in "declares tables that jj-vet writes" ($r.out | unwrapped)
+          "saying something collides")
+        assert-in "[fix.tools.mine]" $r.out "and showing the line that does"
         assert-eq (open --raw $dest) $own "and the file is exactly as it was"
       }
     }

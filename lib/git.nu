@@ -21,7 +21,7 @@ const WORKTREE_REF = "refs/heads/jj-vet-worktree"
 
 export def root []: nothing -> string {
   let r = (^$GIT rev-parse --show-toplevel | complete)
-  if $r.exit_code != 0 { error make { msg: "not inside a git repository" } }
+  if $r.exit_code != 0 { outside }
   $r.stdout | str trim
 }
 
@@ -29,8 +29,18 @@ export def root []: nothing -> string {
 # resolves to the main .git from inside any of them.
 export def common-dir []: nothing -> string {
   let r = (^$GIT rev-parse --path-format=absolute --git-common-dir | complete)
-  if $r.exit_code != 0 { error make { msg: "not inside a git repository" } }
+  if $r.exit_code != 0 { outside }
   $r.stdout | str trim
+}
+
+# Detection falls back to git when it finds no jj repository, so this is also
+# what standing in neither looks like.
+def outside [] {
+  error make --unspanned {
+    msg: "Not inside a git repository."
+    code: "jj-vet::repo::not_found"
+    help: "Run this from inside a jj or git repository."
+  }
 }
 
 export def shadow-path [common_dir: string]: nothing -> string {
@@ -52,8 +62,10 @@ export def ensure-shadow [common_dir: string, root: string]: nothing -> string {
   let r = (with-env (identity $root) { ^$JJ git init $shadow --git-repo $common_dir | complete })
   if $r.exit_code != 0 {
     rm -rf $shadow
-    error make {
-      msg: $"could not create the jj repository jj-vet keeps for this git repository:\n($r.stderr | str trim)"
+    error make --unspanned {
+      msg: $"Could not create the jj repository jj-vet keeps at ($shadow)."
+      code: "jj-vet::jj::failed"
+      help: $"jj said: ($r.stderr | str trim)"
     }
   }
 
@@ -69,7 +81,11 @@ export def ensure-shadow [common_dir: string, root: string]: nothing -> string {
   let s = (with-env (identity $root) { ^$JJ -R $shadow new 'root()' | complete })
   if $s.exit_code != 0 {
     rm -rf $shadow
-    error make { msg: $"could not empty the working copy of ($shadow):\n($s.stderr | str trim)" }
+    error make --unspanned {
+      msg: $"Could not empty the working copy of the jj repository jj-vet keeps at ($shadow)."
+      code: "jj-vet::jj::failed"
+      help: $"jj said: ($s.stderr | str trim)"
+    }
   }
 
   $LAYOUT | save --force --raw $stamp
@@ -82,7 +98,11 @@ export def ensure-shadow [common_dir: string, root: string]: nothing -> string {
 export def import [shadow: string, root: string]: nothing -> nothing {
   let r = (with-env (identity $root) { ^$JJ -R $shadow --quiet git import | complete })
   if $r.exit_code != 0 {
-    error make { msg: $"could not read this repository's git refs:\n($r.stderr | str trim)" }
+    error make --unspanned {
+      msg: "Could not read this repository's git refs."
+      code: "jj-vet::jj::failed"
+      help: $"jj said: ($r.stderr | str trim)"
+    }
   }
 }
 
@@ -131,7 +151,9 @@ export def worktree-commit [shadow: string, root: string, git_dir: string]: noth
   let head = (head $root)
   if ($head | is-empty) {
     error make --unspanned {
-      msg: "this git repository has no commits yet, so there is no working tree to describe"
+      msg: "This git repository has no commits yet."
+      code: "jj-vet::repo::empty"
+      help: "--here builds the working tree into a commit on top of HEAD: commit something first."
     }
   }
 
@@ -159,7 +181,7 @@ export def worktree-commit [shadow: string, root: string, git_dir: string]: noth
   ^$GIT -C $root update-ref $WORKTREE_REF $commit | complete | ignore
   let imported = (try { import $shadow $root; null } catch { |e| $e })
   ^$GIT -C $root update-ref -d $WORKTREE_REF | complete | ignore
-  if $imported != null { error make --unspanned { msg: $imported.msg } }
+  if $imported != null { error make --unspanned ($imported.details | select -o msg code help) }
 
   $commit
 }
@@ -216,7 +238,11 @@ def default-to [fallback: string]: string -> string {
 def plumb [root: string, args: list<string>, what: string]: nothing -> string {
   let r = (^$GIT -C $root ...$args | complete)
   if $r.exit_code != 0 {
-    error make --unspanned { msg: $"could not ($what):\n($r.stderr | str trim)" }
+    error make --unspanned {
+      msg: $"Could not ($what)."
+      code: "jj-vet::git::failed"
+      help: $"git said: ($r.stderr | str trim)"
+    }
   }
   $r.stdout | str trim
 }

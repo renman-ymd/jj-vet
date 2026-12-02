@@ -39,7 +39,7 @@ export def ensure [cfg: record]: nothing -> bool {
   let dest = (jj repo-config-path)
   let current = (if ($dest | path exists) { open --raw $dest } else { "" })
   if ($current | str contains $legacy.BLOCK_BEGIN) {
-    error make { msg: (legacy block-message $dest) }
+    error make --unspanned (legacy block-error $dest)
   }
 
   let existing = (extract $current)
@@ -47,10 +47,17 @@ export def ensure [cfg: record]: nothing -> bool {
 
   # A table header outside our block would collide with the keys we write.
   let outside = (strip $current)
-  if ($outside =~ '(?m)^\s*\[\s*(fix\.tools|fileset-aliases)') {
-    error make {
-      msg: ($"($dest) already declares [fix.tools] or [fileset-aliases] outside the jj-vet block."
-        + $"\nMove those declarations into ($cfg.path | path basename), or delete them, then run again.")
+  let colliding = '^\s*\[\s*(fix\.tools|fileset-aliases)'
+  if ($outside =~ $"\(?m)($colliding)") {
+    error make --unspanned {
+      msg: "jj's configuration for this repository declares tables that jj-vet writes."
+      code: "jj-vet::config::conflict"
+      help: $"Move these declarations into ($cfg.path | path basename), or delete them, then run again."
+      inner: [{
+        msg: "Declared outside the jj-vet block"
+        labels: (line-spans $current $colliding | each { |s| { text: "jj-vet writes this table", span: $s } })
+        src: { name: $dest, text: $current }
+      }]
     }
   }
 
@@ -68,7 +75,11 @@ export def ensure [cfg: record]: nothing -> bool {
   let probe = (^$JJ --ignore-working-copy config list --repo | complete)
   if $probe.exit_code != 0 {
     if ($"($dest).jj-vet.bak" | path exists) { cp $"($dest).jj-vet.bak" $dest } else { rm -f $dest }
-    error make { msg: $"jj refused the configuration rendered from jj-vet.toml, so the previous one is back in place:\n($probe.stderr | str trim)" }
+    error make --unspanned {
+      msg: "jj refused the configuration rendered from jj-vet.toml, so the previous one is back in place."
+      code: "jj-vet::config::rejected"
+      help: $"jj said: ($probe.stderr | str trim)"
+    }
   }
 
   if $existing == null {
@@ -101,6 +112,20 @@ def strip [text: string]: nothing -> string {
   let found = (extract $text)
   if $found == null { return $text }
   $text | str replace $found ""
+}
+
+# The byte span of each line of `text` that `pattern` matches.
+def line-spans [text: string, pattern: string]: nothing -> list<record> {
+  $text
+  | split row "\n"
+  | reduce --fold { offset: 0, spans: [] } { |line, acc|
+      let size = ($line | str length --utf-8-bytes)
+      let spans = (if ($line =~ $pattern) {
+        $acc.spans | append { start: $acc.offset, end: ($acc.offset + $size) }
+      } else { $acc.spans })
+      { offset: ($acc.offset + $size + 1), spans: $spans }
+    }
+  | get spans
 }
 
 def toml-str [value: string]: nothing -> string {

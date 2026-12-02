@@ -67,8 +67,11 @@ export def commit-msg [path: string]: nothing -> int {
   if ($checks | is-empty) { return 0 }
 
   if not ($path | path exists) {
-    err $"the commit-msg hook was given ($path), which does not exist"
-    return 1
+    error make --unspanned {
+      msg: $"The commit-msg hook was given ($path), which does not exist."
+      code: "jj-vet::io::not_found"
+      help: "git passes the file holding the proposed message; run the hook through git."
+    }
   }
   let message = (message-of $root $path)
 

@@ -62,8 +62,11 @@ export def invoke [force: bool, backend: string]: nothing -> int {
   let dest = ($root | path join "jj-vet.toml")
 
   if ($dest | path exists) and (not $force) {
-    err $"($dest) already exists — pass --force to replace it"
-    return 1
+    error make --unspanned {
+      msg: $"($dest) already exists."
+      code: "jj-vet::io::conflict"
+      help: "Pass --force to replace it with the commented template."
+    }
   }
 
   ($SKELETON | str trim --left) + "\n" | save --force --raw $dest

@@ -64,7 +64,7 @@ def policy-report [repo: record]: nothing -> int {
 
   let cfg = (try { policy load $repo.root } catch { |e|
     line "policy" $"($file) — (ansi red)invalid(ansi reset)"
-    print ($e.msg)
+    print ($e | get -o rendered | default $e.msg)
     return 1
   })
 

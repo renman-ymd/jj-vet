@@ -63,7 +63,7 @@ export def shared-cases []: nothing -> list<record> {
 
         let nonsense = (with-env { JJ_VET_VCS: "banana" } { jj-vet $work [vet --stage ci] })
         assert-fails $nonsense "an unknown name is refused"
-        assert-in "unknown vcs banana" $nonsense.out "by name"
+        assert-in 'Unknown VCS "banana"' $nonsense.out "by name"
       }
     }
 
@@ -76,8 +76,10 @@ export def shared-cases []: nothing -> list<record> {
 
         let r = (jj-vet $work [vet --fix])
         assert-fails $r "vet --fix exits nonzero"
-        assert-in "--fix rewrites the commits it formats" $r.out "saying why it cannot run here"
-        (assert-in "drive this repository with jj" $r.out
+        assert-in "--fix cannot run in a git repository" $r.out "saying it cannot run here"
+        (assert-in "no branch would move and the work would be lost" ($r.out | unwrapped)
+          "and why")
+        (assert-in "drive this repository with jj" ($r.out | unwrapped)
           "and what to do instead")
 
         policy $work ((header) + (passing-check))

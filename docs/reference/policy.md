@@ -14,9 +14,10 @@ The policy is `jj-vet.toml` at the root of the repository, and nowhere else.
 One run reads it once, from the working copy, and applies it to every revision
 in scope: a commit is never checked against the policy it carried itself.
 
-A file that is not valid TOML is refused with the parser's message. A key
-jj-vet does not know is refused too, at every level, and the error lists the
-keys that level accepts. Most values are not type-checked beyond what the
+A file that is not valid TOML is refused, and the error shows the line the
+parser stopped at, with its reason. A key jj-vet does not know is refused too,
+at every level: the error shows its line and lists the keys that level
+accepts. Most values are not type-checked beyond what the
 tables below say, so a string where a list belongs is not always caught.
 
 `jj-vet policy` prints the policy as jj-vet reads it, with every default

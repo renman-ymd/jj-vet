@@ -292,20 +292,22 @@ stages = ["ci"]
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check)))
 
         for bad in [
-          { body: "[checks.fine]\ncommand = \"true\"\nbogus = 1\n", says: "unknown key(s) in checks.fine: bogus" }
-          { body: "[nonsense]\nkey = 1\n", says: "unknown key(s) in top level: nonsense" }
-          { body: "[checks.fine]\nstages = [\"push\"]\n", says: "checks.fine has no command" }
-          { body: "[checks.fine]\ncommand = 3\n", says: "checks.fine.command must be Nushell code (a string), or a program" }
-          { body: "[format.tidy]\ncommand = \"tidy\"\npatterns = [\"all()\"]\n", says: "format.tidy.command must be a list of strings" }
-          { body: "[checks.fine]\ncommand = \"true\"\nscope = \"all\"\n", says: "checks.fine.scope must be" }
-          { body: "[checks.fine]\ncommand = \"true\"\ninput = \"diff\"\n", says: "checks.fine.input must be" }
-          { body: "[format.tidy]\ncommand = [\"tidy\"]\n", says: "format.tidy has no patterns" }
-          { body: "[checks.fine\ncommand = \"true\"\n", says: "is not valid TOML" }
+          { body: "[checks.fine]\ncommand = \"true\"\nbogus = 1\n", says: "[checks.fine] of jj-vet.toml has a key jj-vet does not know: bogus", at: "bogus = 1" }
+          { body: "[nonsense]\nkey = 1\n", says: "The top level of jj-vet.toml has a key jj-vet does not know: nonsense", at: "[nonsense]" }
+          { body: "[checks.fine]\nstages = [\"push\"]\n", says: "[checks.fine] has no command", at: "stages = [\"push\"]" }
+          { body: "[checks.fine]\ncommand = 3\n", says: "[checks.fine] command is neither a string nor a list", at: "command = 3" }
+          { body: "[format.tidy]\ncommand = \"tidy\"\npatterns = [\"all()\"]\n", says: "[format.tidy] command is not a list", at: "command = \"tidy\"" }
+          { body: "[checks.fine]\ncommand = \"true\"\nscope = \"all\"\n", says: "[checks.fine] scope is \"all\", which jj-vet does not know", at: "scope = \"all\"" }
+          { body: "[checks.fine]\ncommand = \"true\"\ninput = \"diff\"\n", says: "[checks.fine] input is \"diff\", which jj-vet does not know", at: "input = \"diff\"" }
+          { body: "[format.tidy]\ncommand = [\"tidy\"]\n", says: "[format.tidy] has no patterns", at: "command = [\"tidy\"]" }
+          { body: "[checks.fine\ncommand = \"true\"\n", says: "jj-vet.toml is not valid TOML", at: "expected `]`" }
         ] {
           policy $work ((header) + $bad.body)
           let r = (jj-vet $work [vet])
           assert-fails $r $"vet refuses a policy where ($bad.says)"
-          assert-in $bad.says $r.out "and says so"
+          let said = ($r.out | unwrapped)
+          assert-in $bad.says $said "and says so"
+          assert-in $bad.at $said "pointing at the line in jj-vet.toml"
         }
 
         let doctor = (jj-vet $work [doctor])

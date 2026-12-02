@@ -15,20 +15,23 @@ def self-cmd []: nothing -> list<string> {
   [$nu.current-exe "--no-config-file" $SELF]
 }
 
-const VERDICT = "jj-vet: "
+# The code of an error that only ends a run: what failed has said why already.
+const VERDICT = "jj-vet::verdict"
 
 # Interactively, returning an exit code would print a stray `0`.
 def raise [code: int, msg: string]: nothing -> nothing {
-  if $code != 0 { error make --unspanned { msg: ($VERDICT + $msg) } }
+  if $code != 0 { error make --unspanned { msg: $msg, code: $VERDICT } }
 }
 
 # Run as a script, a raised error has nowhere to surface: nushell renders one
 # only for the module commands. Without this, a refusal — or a git hook that
-# could not read the repository — would be an exit code and nothing else. A
-# run that merely ended in a red verdict has already said so itself.
+# could not read the repository — would be an exit code and nothing else.
+# Printing nushell's own rendering keeps the code, the help and the lines of
+# jj-vet.toml it points at, as the module shows them.
 def fail [e: record]: nothing -> nothing {
-  let msg = ($e | get -o msg | default "")
-  if not ($msg | str starts-with $VERDICT) { err (if ($msg | is-empty) { "failed" } else { $msg }) }
+  if ($e | get -o details.code) != $VERDICT {
+    print -e ($e | get -o rendered | default ($e | get -o msg | default "jj-vet failed"))
+  }
   exit 1
 }
 
@@ -51,7 +54,7 @@ export def vet [
     commands vet invoke (self-cmd) $vcs $stage $revisions $here $fix $no_cache (
       $only | split row "," | where { |s| ($s | str trim) != "" }
     ) $verbose $jobs $strict
-  ) "checks failed"
+  ) "Checks failed."
 }
 
 # List the checks a stage would run here, without running them.
@@ -86,7 +89,7 @@ export def --wrapped push [
   }
   require-nushell
   require-jj
-  raise (commands push invoke (self-cmd) $rest) "push aborted"
+  raise (commands push invoke (self-cmd) $rest) "Push aborted."
 }
 
 # Write a commented jj-vet.toml at the root of this repository.
@@ -95,7 +98,7 @@ export def init [
   --vcs: string@[jj git] = "" # treat the repository as jj or git, instead of detecting it
 ]: nothing -> nothing {
   require-nushell
-  raise (commands init invoke $force $vcs) "nothing written"
+  raise (commands init invoke $force $vcs) "Nothing written."
 }
 
 # Print the jj aliases, or in a git repository write the pre-push and commit-msg hooks.
@@ -108,7 +111,7 @@ export def install [
   require-nushell
   raise (
     commands install invoke (self-cmd) $format $on_path $write $vcs
-  ) "not installed"
+  ) "Not installed."
 }
 
 # Print Nushell completions for jj-vet and its two jj aliases.
@@ -128,7 +131,7 @@ export def doctor [
   require-nushell
   raise (
     commands doctor invoke $SELF $vcs
-  ) "this repository has a problem"
+  ) "This repository has a problem."
 }
 
 # Run as git's pre-push hook: the push stage over the refs git is about to send.
@@ -139,12 +142,13 @@ export def "hook pre-push" []: [nothing -> nothing, string -> nothing] {
   # started with --stdin. Reading nothing would let every push through.
   if $refs == null {
     error make --unspanned {
-      msg: ("the pre-push hook must start nu with --stdin, or it cannot see what is pushed;"
-        + " run `jj-vet install` to write it again")
+      msg: "The pre-push hook cannot see what is being pushed."
+      code: "jj-vet::hook::stdin"
+      help: "It must start nu with --stdin. Run `jj-vet install` to write it again."
     }
   }
   require-jj
-  raise (commands hook pre-push (self-cmd) $refs) "push aborted"
+  raise (commands hook pre-push (self-cmd) $refs) "Push aborted."
 }
 
 # Run as git's commit-msg hook: every description check over the proposed message.
@@ -152,7 +156,7 @@ export def "hook commit-msg" [
   file: string # the file holding the proposed message
 ]: nothing -> nothing {
   require-nushell
-  raise (commands hook commit-msg $file) "commit aborted"
+  raise (commands hook commit-msg $file) "Commit aborted."
 }
 
 

@@ -8,11 +8,7 @@ use $"($LIB)/legacy.nu"
 export def invoke [stage: string, backend: string]: nothing -> table {
   let root = (vcs workspace-root $backend)
   let file = (policy find $root)
-  if $file == null {
-    error make --unspanned {
-      msg: $"no jj-vet.toml in ($root) — run `jj-vet init` to create one(legacy policy-hint $root)"
-    }
-  }
+  if $file == null { policy missing $root (legacy policy-hint $root) }
 
   policy load $root
   | get checks

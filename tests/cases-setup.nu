@@ -21,7 +21,8 @@ export def setup-cases []: nothing -> list<record> {
         "# mine\n" + (header) | save --force --raw $dest
         let second = (jj-vet $work [init])
         assert-fails $second "a second init refuses"
-        assert-in "already exists" $second.out "because there is a policy already"
+        assert-in "already exists" ($second.out | unwrapped) "because there is a policy already"
+        assert-in "Pass --force" ($second.out | unwrapped) "and how to replace it"
         assert-in "# mine" (open --raw $dest) "and leaves it as it was"
 
         assert-ok (jj-vet $work [init --force]) "--force replaces it"
@@ -69,7 +70,7 @@ stages = ["push", "ci"]
 
         let r = (jj-vet $work [checks])
         assert-fails $r "checks fails"
-        assert-in "run `jj-vet init`" $r.out "pointing at init"
+        assert-in "Run `jj-vet init`" $r.out "pointing at init"
       }
     }
 
@@ -83,7 +84,7 @@ stages = ["push", "ci"]
 
         let r = (jj-vet $work [checks])
         assert-fails $r "a policy at the old locations is not read"
-        assert-in "no jj-vet.toml" $r.out "and the only name given is jj-vet.toml"
+        assert-in "No jj-vet.toml" $r.out "and the only name given is jj-vet.toml"
 
         policy $work ((header) + (passing-check))
         assert-eq (listed $work "push") ["fine"] "while jj-vet.toml at the root is"
@@ -119,7 +120,8 @@ stages = ["push", "ci"]
 
         let typo = (jj-vet $work [install --format yaml])
         assert-fails $typo "an unknown --format is refused"
-        assert-in "unknown format yaml" $typo.out "by name"
+        assert-in 'Unknown format "yaml"' $typo.out "by name"
+        assert-in "Use toml, nix or both" $typo.out "with the ones it knows"
 
         (assert-in "not installed" (doctor-field (jj-vet $work [doctor]).out "alias jj vet")
           "and after all of that no alias exists")
@@ -163,8 +165,8 @@ stages = ["push", "ci"]
         with-env { JJ_CONFIG: $link } {
           let r = (jj-vet $work [install --write])
           assert-fails $r "install --write refuses"
-          assert-in "is a symlink" $r.out "saying the file is generated"
-          assert-in "install --format nix" $r.out "and what to do instead"
+          assert-in "is a symlink" ($r.out | unwrapped) "saying the file is generated"
+          assert-in "install --format nix" ($r.out | unwrapped) "and what to do instead"
         }
         assert-not-in "aliases" (open --raw $real) "nothing was written through the link"
       }
@@ -192,7 +194,8 @@ stages = ["push", "ci"]
 
         let other = (jj-vet $work [completions fish])
         assert-fails $other "another shell is refused"
-        assert-in "jj-vet ships nushell only" $other.out "saying why"
+        assert-in "jj-vet has no completions for fish" $other.out "naming it"
+        assert-in "Only nushell is supported" $other.out "and the one that is"
       }
     }
 

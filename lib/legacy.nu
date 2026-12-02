@@ -24,10 +24,12 @@ export def policy-hint [root: string]: nothing -> string {
   $"\n($old) is the policy under jj-ci's name: rename it to jj-vet.toml, and its [jj-ci] table to [jj-vet]"
 }
 
-export def block-message [file: string]: nothing -> string {
-  ($"($file) still holds the block jj-ci, jj-vet's former name, rendered there,"
-    + " and its keys collide with jj-vet's."
-    + $"\nDelete the lines from `($BLOCK_BEGIN)` to `($BLOCK_END)`, then run again.")
+export def block-error [file: string]: nothing -> record {
+  {
+    msg: $"($file) still holds the block that jj-ci, jj-vet's former name, rendered there."
+    code: "jj-vet::config::conflict"
+    help: $"Its keys collide with jj-vet's. Delete the lines from `($BLOCK_BEGIN)` to `($BLOCK_END)`, then run again."
+  }
 }
 
 # Every leftover, as { what, where, fix }. Expects to run from the root of the

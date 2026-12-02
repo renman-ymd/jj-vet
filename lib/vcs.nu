@@ -42,7 +42,11 @@ export def default-revset [repo: record]: nothing -> string {
 
   let head = (git head $repo.root)
   if ($head | is-empty) {
-    error make --unspanned { msg: "this git repository has no commits yet" }
+    error make --unspanned {
+      msg: "This git repository has no commits yet."
+      code: "jj-vet::repo::empty"
+      help: "jj-vet checks commits, and builds even --here onto HEAD: commit something first."
+    }
   }
   "(remote_bookmarks().." + $head + ") ~ root()"
 }
@@ -53,9 +57,10 @@ export def default-revset [repo: record]: nothing -> string {
 export def require-fix [repo: record]: nothing -> nothing {
   if $repo.backend == "git" {
     error make --unspanned {
-      msg: ("--fix rewrites the commits it formats, and a rewrite made here would be invisible to git: "
-        + "no branch would move and the work would be lost.\n"
-        + "Run your formatters yourself, or drive this repository with jj.")
+      msg: "--fix cannot run in a git repository."
+      code: "jj-vet::repo::unsupported"
+      help: ("jj fix would rewrite the commits only in jj-vet's own repository, so no branch would move "
+        + "and the work would be lost. Run your formatters yourself, or drive this repository with jj.")
     }
   }
 }
@@ -89,12 +94,24 @@ def choose [override: string]: nothing -> string {
     if ($override | is-not-empty) { $override } else { $env | get -o JJ_VET_VCS | default "" }
   )
   if $want not-in ["" "jj" "git"] {
-    error make --unspanned { msg: $"unknown vcs ($want): expected jj or git" }
+    error make --unspanned {
+      msg: $"Unknown VCS ($want | to nuon)."
+      code: "jj-vet::args::invalid"
+      help: "Use jj or git, with --vcs or JJ_VET_VCS."
+    }
   }
   if $want != "" { return $want }
 
   let found = (try { jj root } catch { null })
-  if $found != null and not (inside-git-dir $found) { "jj" } else { "git" }
+  if $found != null and not (inside-git-dir $found) { return "jj" }
+  if not (try { git root | ignore; true } catch { false }) {
+    error make --unspanned {
+      msg: "Not inside a jj or git repository."
+      code: "jj-vet::repo::not_found"
+      help: "Run this from the repository's root, or from any directory below it."
+    }
+  }
+  "git"
 }
 
 def jj-repo []: nothing -> record {

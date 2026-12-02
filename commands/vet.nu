@@ -27,10 +27,7 @@ export def invoke [
   vcs sync $repo
 
   let file = (policy find $repo.root)
-  if $file == null {
-    err $"no jj-vet.toml in ($repo.root) — run `jj-vet init` to create one(legacy policy-hint $repo.root)"
-    return 1
-  }
+  if $file == null { policy missing $repo.root (legacy policy-hint $repo.root) }
   let cfg = (policy load $repo.root)
   render ensure $cfg
 

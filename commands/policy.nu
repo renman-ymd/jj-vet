@@ -8,17 +8,17 @@ use $"($LIB)/legacy.nu"
 export def invoke [file: any, backend: string]: nothing -> record {
   if $file != null {
     if not ($file | path exists) {
-      error make --unspanned { msg: $"($file) does not exist" }
+      error make --unspanned {
+        msg: $"($file) does not exist."
+        code: "jj-vet::io::not_found"
+        help: "Give the path of a policy file, or no path to read this repository's jj-vet.toml."
+      }
     }
     return (policy read ($file | path expand))
   }
 
   let root = (vcs workspace-root $backend)
   let found = (policy find $root)
-  if $found == null {
-    error make --unspanned {
-      msg: $"no jj-vet.toml in ($root) — run `jj-vet init` to create one(legacy policy-hint $root)"
-    }
-  }
+  if $found == null { policy missing $root (legacy policy-hint $root) }
   policy read $found
 }
