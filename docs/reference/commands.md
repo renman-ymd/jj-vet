@@ -73,12 +73,12 @@ Without `-r`, the revisions are your unpushed work:
 
 | Repository | Default revset |
 | --- | --- |
-| jj | `reachable(@, mutable())` |
+| jj | `reachable(@, mutable()) ~ (@ & empty() & description(exact:""))` |
 | git | `(remote_bookmarks()..HEAD) ~ root()` |
 
-The jj default includes `@`. When `@` is an empty commit with no description,
-a description check runs on it and fails; describe `@` or pass `-r @-` (or a
-narrower revset) to leave it out.
+The jj default leaves out `@` while it is empty and has no description, which
+is how `jj new` and a push leave it. Once `@` changes a file or gets a
+description, it is checked like any other commit.
 
 Under `--here`, `paths` is matched against what `@` changes (in jj) or against
 what the working tree changes relative to `HEAD`, untracked files included (in

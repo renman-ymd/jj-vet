@@ -34,9 +34,11 @@ export def sync [repo: record]: nothing -> nothing {
   }
 }
 
-# Unpushed work, in both cases.
+# Unpushed work, in both cases. Under jj that leaves out the empty, undescribed
+# working copy that `jj new` and every push leave behind, which a description
+# check would otherwise refuse.
 export def default-revset [repo: record]: nothing -> string {
-  if $repo.backend == "jj" { return "reachable(@, mutable())" }
+  if $repo.backend == "jj" { return 'reachable(@, mutable()) ~ (@ & empty() & description(exact:""))' }
 
   let head = (git head $repo.root)
   if ($head | is-empty) {

@@ -109,7 +109,7 @@ jj-vet vet
 
 ```text
   · installed jj-vet block in ~/.config/jj/repos/…/config.toml
-push: 1 revision in reachable(@, mutable())
+push: 1 revision in reachable(@, mutable()) ~ (@ & empty() & description(exact:""))
   rqkotxxx  message          ✗  0.0s
 Error: nu::shell::error
 
@@ -126,8 +126,8 @@ repository's jj configuration, so `NOTES` now works in jj itself: try
 `jj diff NOTES`.
 
 The second line says what runs: the `push` stage, over one revision, chosen by
-the revset `reachable(@, mutable())`, which is your work that has not been
-pushed.
+a revset that means your work that has not been pushed, leaving out a
+working-copy commit that is still empty and has no description.
 
 Then comes one line per check. `message` failed, and its output follows. The
 `todo` check did not run at all: description checks run first, and when one
@@ -143,7 +143,7 @@ jj-vet vet
 ```
 
 ```text
-push: 1 revision in reachable(@, mutable())
+push: 1 revision in reachable(@, mutable()) ~ (@ & empty() & description(exact:""))
   rqkotxxx  message          ✓  0.0s
   rqkotxxx  todo             ✗  0.0s
 Error: nu::shell::error
@@ -165,7 +165,7 @@ jj-vet vet
 ```
 
 ```text
-push: 1 revision in reachable(@, mutable())
+push: 1 revision in reachable(@, mutable()) ~ (@ & empty() & description(exact:""))
   rqkotxxx  message          ✓  0.0s
   rqkotxxx  todo             ✓  0.0s
 
@@ -181,7 +181,7 @@ jj-vet vet
 ```
 
 ```text
-push: 1 revision in reachable(@, mutable())
+push: 1 revision in reachable(@, mutable()) ~ (@ & empty() & description(exact:""))
   rqkotxxx  todo             ✓  cached
   rqkotxxx  message          ✓  cached
 
@@ -238,7 +238,7 @@ jj-vet vet
 ```
 
 ```text
-push: 1 revision in reachable(@, mutable())
+push: 1 revision in reachable(@, mutable()) ~ (@ & empty() & description(exact:""))
   ytktsmyv  todo             ‒  no file matched NOTES
   ytktsmyv  message          ✓  0.0s
 

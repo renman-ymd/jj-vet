@@ -42,6 +42,19 @@ export def jj-backend-cases []: nothing -> list<record> {
     }
 
     {
+      name: "vet leaves out a working copy that is still empty and undescribed"
+      run: {|ctx|
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (subject-gate)))
+        jj-ok $work [new]
+
+        assert-ok (jj-vet $work [vet]) "jj vet passes over the commit jj new left behind"
+
+        write-files $work { "a.txt": "one\n" }
+        assert-fails (jj-vet $work [vet]) "and checks it once it changes a file"
+      }
+    }
+
+    {
       name: "vet --here checks the working copy alone"
       run: {|ctx|
         let log = ($ctx.dir | path join "record.log")
