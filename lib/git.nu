@@ -111,17 +111,14 @@ export def head [root: string]: nothing -> string {
   if $r.exit_code != 0 { "" } else { $r.stdout | str trim }
 }
 
-# core.hooksPath may be absolute, or relative to the working tree root, which
-# is where git runs a hook from.
+# git resolves core.hooksPath itself, absolute or relative to the working
+# tree, on every platform's idea of an absolute path.
 export def hooks-dir [root: string, git_dir: string]: nothing -> string {
-  let r = (^$GIT -C $root config --get core.hooksPath | complete)
-  let configured = ($r.stdout | str trim)
-  if $r.exit_code != 0 or ($configured | is-empty) {
+  let r = (^$GIT -C $root rev-parse --path-format=absolute --git-path hooks | complete)
+  if $r.exit_code != 0 or ($r.stdout | str trim | is-empty) {
     $git_dir | path join "hooks"
-  } else if ($configured | str starts-with "/") {
-    $configured
   } else {
-    $root | path join $configured
+    $r.stdout | str trim
   }
 }
 
