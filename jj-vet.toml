@@ -96,7 +96,7 @@ command = "glob '**/*.{yml,yaml}' --exclude ['**/.jj/**'] | each { |f| open --ra
 paths = ["YAML"]
 stages = ["push", "ci"]
 
-# The README points at five pages under docs/ and they point back. A rotted
+# The README points into docs/, and the pages point at each other. A rotted
 # link is only ever found by a reader, and by then it has been wrong for weeks.
 #
 # No `paths`: a link breaks when the file it points *at* moves or is deleted,
