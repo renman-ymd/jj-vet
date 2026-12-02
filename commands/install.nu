@@ -86,7 +86,7 @@ def hooks [self_cmd: list<string>]: nothing -> int {
 def body [name: string, self_cmd: list<string>]: nothing -> string {
   let interpreter = ($self_cmd | first)
   let entry = ($self_cmd | last)
-  let middle = ($self_cmd | skip 1 | drop 1 | each { |a| sh-quote $a } | str join " ")
+  let middle = (flags $name $self_cmd | each { |a| sh-quote $a } | str join " ")
   let tail = (if $name == "commit-msg" { ' "$1"' } else { "" })
   ([
     "#!/bin/sh"
@@ -106,6 +106,12 @@ def body [name: string, self_cmd: list<string>]: nothing -> string {
     ""
     $"exec \"$nu\" ($middle) \"$entry\" hook ($name)($tail)"
   ] | str join "\n") + "\n"
+}
+
+# nu's own flags. pre-push is handed its refs on stdin, which a script sees only
+# under --stdin; commit-msg is not, and under --stdin would wait on a terminal.
+def flags [name: string, self_cmd: list<string>]: nothing -> list<string> {
+  ($self_cmd | skip 1 | drop 1) ++ (if $name == "pre-push" { ["--stdin"] } else { [] })
 }
 
 # Single quotes, so that a path holding a $ or a backtick reaches sh intact.

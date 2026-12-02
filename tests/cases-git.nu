@@ -13,6 +13,19 @@ use $"($HERE)/harness.nu" *
 export def git-backend-cases []: nothing -> list<record> {
   [
     {
+      name: "the pre-push hook refuses to run without the refs git sends it"
+      run: {|ctx|
+        let work = (git-repo ($ctx.dir | path join "repo"))
+        policy $work ((header) + (passing-check))
+        git-commit $work "feat: policy"
+
+        let r = (jj-vet $work [hook pre-push])
+        assert-fails $r "pre-push without --stdin fails rather than checking nothing"
+        assert-in "--stdin" $r.out "and says what it was started without"
+      }
+    }
+
+    {
       name: "a push that passes publishes what it checked"
       run: {|ctx|
         let log = ($ctx.dir | path join "record.log")

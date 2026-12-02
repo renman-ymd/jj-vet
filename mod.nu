@@ -119,9 +119,18 @@ export def doctor [
 }
 
 # Run a git hook. `jj-vet install` writes these into .git/hooks; the pre-push
-# one is fed the refs git is about to send, on stdin.
-export def "hook pre-push" []: nothing -> nothing {
-  raise (commands hook pre-push (self-cmd) (stdin-text)) "push aborted"
+# one is fed the refs git is about to send, on stdin, which reaches a script
+# only when nu was started with --stdin. Without it there is nothing to read,
+# and reading nothing would let every push through.
+export def "hook pre-push" []: [nothing -> nothing, string -> nothing] {
+  let refs = $in
+  if $refs == null {
+    error make --unspanned {
+      msg: ("the pre-push hook must start nu with --stdin, or it cannot see what is pushed;"
+        + " run `jj-vet install` to write it again")
+    }
+  }
+  raise (commands hook pre-push (self-cmd) $refs) "push aborted"
 }
 
 export def "hook commit-msg" [
@@ -130,10 +139,6 @@ export def "hook commit-msg" [
   raise (commands hook commit-msg $file) "commit aborted"
 }
 
-# A `main` subcommand is handed nothing in `$in`, whatever is piped at it.
-def stdin-text []: nothing -> string {
-  try { open --raw /dev/stdin } catch { "" }
-}
 
 export def main []: nothing -> nothing {
   print $"jj-vet — local checks for jj and git repositories
@@ -220,8 +225,9 @@ def "main install" [
   try { install --format $format --on-path=$on_path --write=$write --vcs $vcs } catch { |e| fail $e }
 }
 
-def "main hook pre-push" []: nothing -> nothing {
-  try { hook pre-push } catch { |e| fail $e }
+def "main hook pre-push" []: [nothing -> nothing, string -> nothing] {
+  let refs = $in
+  try { $refs | hook pre-push } catch { |e| fail $e }
 }
 
 def "main hook commit-msg" [file: string]: nothing -> nothing {
