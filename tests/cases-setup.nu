@@ -197,6 +197,44 @@ stages = ["push", "ci"]
     }
 
     {
+      name: "completion offers the stages and checks of the policy above the current directory"
+      run: {|ctx|
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check) + (subject-gate)))
+        let below = ($work | path join "deep" "below")
+        mkdir $below
+
+        let lib = ((entry) | path dirname | path join "lib" "complete.nu")
+        let asked = ([
+          $"use r#'($lib)'# *"
+          "{"
+          "  stages: (nu-complete jj-vet stage | get value)"
+          "  checks: (nu-complete jj-vet check 'jj vet --only ' | get value)"
+          "  rest: (nu-complete jj-vet check 'jj vet --only fine,' | get value)"
+          "} | to json --raw"
+        ] | str join "\n")
+        cd $below
+        let r = (^$nu.current-exe --no-config-file -c $asked | complete)
+        assert-eq $r.exit_code 0 "the completers run with no repository command"
+        let got = ($r.stdout | from json)
+        assert-eq ($got.stages | sort) ["ci" "push"] "stages are those the policy names"
+        assert-eq ($got.checks | sort) ["fine" "subject"] "checks are the policy's"
+        assert-eq $got.rest ["fine,subject"] "and after a comma, the checks not yet named"
+
+        let file = ($ctx.dir | path join "completions.nu")
+        (jj-vet $work [completions nushell]).out | save --force --raw $file
+        let attached = ([
+          $"source r#'($file)'#"
+          "scope commands | where name in ['jj vet' 'jj push' 'jj-vet vet']"
+          "| each { |c| $c.signatures | values | first | where parameter_name in [stage only] | get completion }"
+          "| flatten | uniq | sort | to json --raw"
+        ] | str join "\n")
+        let r = (^$nu.current-exe --no-config-file -c $attached | complete)
+        (assert-eq ($r.stdout | from json) ["nu-complete jj-vet check" "nu-complete jj-vet stage"]
+          "and the printed completions attach them to the aliases")
+      }
+    }
+
+    {
       name: "run as a script, every command has the help it has in the module"
       run: {|ctx|
         let script = ([

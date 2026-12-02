@@ -77,7 +77,9 @@ flag, and the steps `jj push` takes.
 
 Nushell sees `jj` as one external command, so `jj vet --<TAB>` completes
 nothing, and `jj vet --help` is answered by jj. An `extern` declaration for
-each alias fixes both. Generate them into a file:
+each alias fixes both: it completes the flags, the stages and check names of
+the `jj-vet.toml` above the current directory for `--stage` and `--only`, and
+the flags of `jj git push` for `jj push`. Generate them into a file:
 
 ```nushell
 jj-vet completions nushell | save -f ~/.config/nushell/completions/jj-vet.nu
@@ -97,5 +99,6 @@ prints, regenerate the file on every switch.
 Only Nushell completions are shipped. The flags are listed in the
 [commands reference](../reference/commands.md).
 
-You do not need these completions for `jj-vet …` itself when you load it with
-`use`: Nushell then knows its commands directly.
+The same file declares `jj-vet` and its commands, for when you run jj-vet from
+`PATH`. Loaded with `use` instead, jj-vet completes the same values without
+it.

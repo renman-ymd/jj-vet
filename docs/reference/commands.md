@@ -209,9 +209,19 @@ jj-vet completions [nushell] [--vet-alias vet] [--push-alias push]
 ```
 
 Nushell `extern` declarations for the `jj vet` and `jj push` aliases, which
-Nushell otherwise sees as plain arguments to `jj`. Returned as a string, so it
-pipes into `save`. Name your aliases with the two flags if they differ. Only
-Nushell is supported.
+Nushell otherwise sees as plain arguments to `jj`, and for `jj-vet` run from
+`PATH`. Returned as a string, so it pipes into `save`. Name your aliases with
+the two flags if they differ. Only Nushell is supported.
+
+What completes, here and in the Nushell module:
+
+| Argument | Values |
+| --- | --- |
+| `--stage`, and the stage of `jj-vet checks` | the stages named in the nearest `jj-vet.toml` above the current directory, and `push` |
+| `--only` | the checks of that policy, with their `doc`; after a comma, the ones not yet named |
+| `--vcs` | `jj`, `git` |
+| `--format` | `toml`, `nix`, `both` |
+| the shell of `jj-vet completions` | `nushell` |
 
 ## `jj-vet doctor`
 
