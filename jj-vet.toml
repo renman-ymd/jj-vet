@@ -22,6 +22,7 @@ NU = 'root-glob:"**/*.nu"'
 TOML = 'root-glob:"**/*.toml"'
 YAML = 'root-glob:"**/*.{yml,yaml}"'
 SHELL = 'root-glob:"action/*.sh"'
+EXAMPLES = 'root-glob:"examples/**" | root-file:"scripts/check-examples.nu"'
 
 # Conventional Commits, one line, at most 100 characters. Written inline
 # because it fits; anything longer belongs in scripts/, as a .nu script.
@@ -103,6 +104,14 @@ stages = ["push", "ci"]
 # everything rather than guessing at what could have broken it.
 [checks.docs]
 command = ["scripts/check-links.nu"]
+stages = ["push", "ci"]
+
+# Every example loads through jj-vet's own reader. A TOML parser alone, which
+# is all the `toml` check above is, accepts a policy jj-vet refuses.
+[checks.examples]
+command = ["scripts/check-examples.nu"]
+paths = ["EXAMPLES", "NU"]
+pass-files = false
 stages = ["push", "ci"]
 
 # The regression suite: a throwaway repository per case under a temp
