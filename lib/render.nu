@@ -2,6 +2,7 @@ use log.nu [info, warn]
 use jj.nu
 use legacy.nu
 use policy.nu [FORMAT_KEYS]
+use tools.nu [JJ]
 
 const BEGIN = "# >>> jj-vet managed — generated from jj-vet.toml >>>"
 const END = "# <<< jj-vet managed <<<"
@@ -64,7 +65,7 @@ export def ensure [cfg: record]: nothing -> bool {
   $next | save --force --raw $dest
 
   # A config jj cannot parse would break every later command.
-  let probe = (^jj --ignore-working-copy config list --repo | complete)
+  let probe = (^$JJ --ignore-working-copy config list --repo | complete)
   if $probe.exit_code != 0 {
     if ($"($dest).jj-vet.bak" | path exists) { cp $"($dest).jj-vet.bak" $dest } else { rm -f $dest }
     error make { msg: $"rendered repo config was rejected by jj, restored the previous one:\n($probe.stderr | str trim)" }

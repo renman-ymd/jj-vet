@@ -36,14 +36,14 @@ stdenvNoCC.mkDerivation {
   # jj-vet is reached three ways, and only the executable goes through a
   # wrapper: a git hook and the nushell module both run mod.nu directly, in
   # whatever PATH they are handed. Someone driving git has no jj on theirs, so
-  # the calls themselves name the store paths.
+  # lib/tools.nu, which every call goes through, names the store paths.
   postPatch = ''
-    substituteInPlace lib/*.nu commands/*.nu \
-      --replace-quiet '^jj ' '^${jj} ' \
-      --replace-quiet '^git ' '^${gitExe} '
+    substituteInPlace lib/tools.nu \
+      --replace-fail 'export const JJ = "jj"' 'export const JJ = "${jj}"' \
+      --replace-fail 'export const GIT = "git"' 'export const GIT = "${gitExe}"'
 
     if grep --recursive --line-number --extended-regexp '\^(jj|git)\b' mod.nu lib commands; then
-      echo "jj-vet: the calls above would still be looked up on PATH" >&2
+      echo "jj-vet: the calls above bypass lib/tools.nu and would be looked up on PATH" >&2
       exit 1
     fi
   '';

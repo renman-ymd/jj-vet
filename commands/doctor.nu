@@ -8,6 +8,7 @@ use $"($LIB)/render.nu"
 use $"($LIB)/detect.nu"
 use $"($LIB)/legacy.nu"
 use $"($LIB)/toolchain.nu"
+use $"($LIB)/tools.nu" [JJ]
 
 const HOOKS = ["pre-push" "commit-msg"]
 
@@ -150,7 +151,7 @@ def refs-note [root: string]: nothing -> string {
 }
 
 def alias-of [name: string]: nothing -> string {
-  let r = (^jj config list $"aliases.($name)" | complete)
+  let r = (^$JJ config list $"aliases.($name)" | complete)
   if $r.exit_code != 0 or ($r.stdout | str trim | is-empty) {
     "not installed — run `jj-vet install`"
   } else {

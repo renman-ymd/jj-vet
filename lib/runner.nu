@@ -3,6 +3,7 @@ use jj.nu
 use cache.nu
 use plan.nu
 use toolchain.nu
+use tools.nu [JJ]
 
 export def execute [
   repo: record # { backend, root, jj_root, git_dir }
@@ -129,9 +130,9 @@ export def execute [
   let errfile = ($scratch | path join "jj-run.err")
   let ok = (with-env { JJ_VET_PLAN: $plan_file } {
     if $opts.verbose {
-      try { ^jj ...$run_args; true } catch { false }
+      try { ^$JJ ...$run_args; true } catch { false }
     } else {
-      try { ^jj ...$run_args err> $errfile; true } catch { false }
+      try { ^$JJ ...$run_args err> $errfile; true } catch { false }
     }
   })
 

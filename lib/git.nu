@@ -4,6 +4,7 @@
 # it is looking at is a jj repository like any other.
 
 use log.nu [info]
+use tools.nu [JJ GIT]
 
 # Past this many, the refs jj leaves in the git repository are tidied.
 const KEEP_REF_LIMIT = 100
@@ -19,7 +20,7 @@ const ZERO_SHA = "0000000000000000000000000000000000000000"
 const WORKTREE_REF = "refs/heads/jj-vet-worktree"
 
 export def root []: nothing -> string {
-  let r = (^git rev-parse --show-toplevel | complete)
+  let r = (^$GIT rev-parse --show-toplevel | complete)
   if $r.exit_code != 0 { error make { msg: "not inside a git repository" } }
   $r.stdout | str trim
 }
@@ -27,7 +28,7 @@ export def root []: nothing -> string {
 # Every worktree of one repository shares a single shadow: --git-common-dir
 # resolves to the main .git from inside any of them.
 export def common-dir []: nothing -> string {
-  let r = (^git rev-parse --path-format=absolute --git-common-dir | complete)
+  let r = (^$GIT rev-parse --path-format=absolute --git-common-dir | complete)
   if $r.exit_code != 0 { error make { msg: "not inside a git repository" } }
   $r.stdout | str trim
 }
@@ -48,7 +49,7 @@ export def ensure-shadow [common_dir: string, root: string]: nothing -> string {
 
   # jj creates the destination, but not the directory above it.
   mkdir $shadow
-  let r = (with-env (identity $root) { ^jj git init $shadow --git-repo $common_dir | complete })
+  let r = (with-env (identity $root) { ^$JJ git init $shadow --git-repo $common_dir | complete })
   if $r.exit_code != 0 {
     rm -rf $shadow
     error make {
@@ -65,7 +66,7 @@ export def ensure-shadow [common_dir: string, root: string]: nothing -> string {
   # patterns into the copies it checks out, so an emptied workspace would hand
   # every check an empty tree — and a check that globs for its inputs passes
   # on one, silently, which is the worst way for a gate to fail.
-  let s = (with-env (identity $root) { ^jj -R $shadow new 'root()' | complete })
+  let s = (with-env (identity $root) { ^$JJ -R $shadow new 'root()' | complete })
   if $s.exit_code != 0 {
     rm -rf $shadow
     error make { msg: $"could not empty the working copy of ($shadow):\n($s.stderr | str trim)" }
@@ -79,14 +80,14 @@ export def ensure-shadow [common_dir: string, root: string]: nothing -> string {
 # jj reads the git repository's refs once; commits git has made since are
 # invisible until it is asked again.
 export def import [shadow: string, root: string]: nothing -> nothing {
-  let r = (with-env (identity $root) { ^jj -R $shadow --quiet git import | complete })
+  let r = (with-env (identity $root) { ^$JJ -R $shadow --quiet git import | complete })
   if $r.exit_code != 0 {
     error make { msg: $"could not read this repository's git refs:\n($r.stderr | str trim)" }
   }
 }
 
 export def keep-refs [root: string]: nothing -> int {
-  let r = (^git -C $root for-each-ref --format '%(refname)' 'refs/jj/**' | complete)
+  let r = (^$GIT -C $root for-each-ref --format '%(refname)' 'refs/jj/**' | complete)
   if $r.exit_code != 0 { return 0 }
   $r.stdout | lines | where { |l| ($l | str trim) != "" } | length
 }
@@ -100,20 +101,20 @@ export def maybe-gc [shadow: string, root: string]: nothing -> nothing {
   if (keep-refs $root) < $KEEP_REF_LIMIT { return }
   info "tidying the refs jj-vet has left in this repository"
   with-env (identity $root) {
-    ^jj -R $shadow --quiet op abandon ..@- | complete | ignore
-    ^jj -R $shadow --quiet util gc | complete | ignore
+    ^$JJ -R $shadow --quiet op abandon ..@- | complete | ignore
+    ^$JJ -R $shadow --quiet util gc | complete | ignore
   }
 }
 
 export def head [root: string]: nothing -> string {
-  let r = (^git -C $root rev-parse HEAD | complete)
+  let r = (^$GIT -C $root rev-parse HEAD | complete)
   if $r.exit_code != 0 { "" } else { $r.stdout | str trim }
 }
 
 # core.hooksPath may be absolute, or relative to the working tree root, which
 # is where git runs a hook from.
 export def hooks-dir [root: string, git_dir: string]: nothing -> string {
-  let r = (^git -C $root config --get core.hooksPath | complete)
+  let r = (^$GIT -C $root config --get core.hooksPath | complete)
   let configured = ($r.stdout | str trim)
   if $r.exit_code != 0 or ($configured | is-empty) {
     $git_dir | path join "hooks"
@@ -158,9 +159,9 @@ export def worktree-commit [shadow: string, root: string, git_dir: string]: noth
   # The branch exists only for the length of that import. Deleting it in either
   # outcome keeps a failed run from leaving a branch in `git branch`; jj holds
   # the commit itself through a ref of its own from here on.
-  ^git -C $root update-ref $WORKTREE_REF $commit | complete | ignore
+  ^$GIT -C $root update-ref $WORKTREE_REF $commit | complete | ignore
   let imported = (try { import $shadow $root; null } catch { |e| $e })
-  ^git -C $root update-ref -d $WORKTREE_REF | complete | ignore
+  ^$GIT -C $root update-ref -d $WORKTREE_REF | complete | ignore
   if $imported != null { error make --unspanned { msg: $imported.msg } }
 
   $commit
@@ -207,7 +208,7 @@ export def is-zero [sha: string]: nothing -> bool {
 # git calls following it to the commit underneath.
 def peel [root: string, sha: string]: nothing -> string {
   if (is-zero $sha) { return "" }
-  let r = (^git -C $root rev-parse --verify --quiet ($sha + "^{commit}") | complete)
+  let r = (^$GIT -C $root rev-parse --verify --quiet ($sha + "^{commit}") | complete)
   if $r.exit_code != 0 { "" } else { $r.stdout | str trim }
 }
 
@@ -216,7 +217,7 @@ def default-to [fallback: string]: string -> string {
 }
 
 def plumb [root: string, args: list<string>, what: string]: nothing -> string {
-  let r = (^git -C $root ...$args | complete)
+  let r = (^$GIT -C $root ...$args | complete)
   if $r.exit_code != 0 {
     error make --unspanned { msg: $"could not ($what):\n($r.stderr | str trim)" }
   }
@@ -233,7 +234,7 @@ def identity [root: string]: nothing -> record {
 }
 
 def git-config [root: string, key: string, fallback: string]: nothing -> string {
-  let r = (^git -C $root config --get $key | complete)
+  let r = (^$GIT -C $root config --get $key | complete)
   let value = ($r.stdout | str trim)
   if $r.exit_code != 0 or ($value | is-empty) { $fallback } else { $value }
 }

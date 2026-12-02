@@ -12,6 +12,7 @@ use $"($LIB)/policy.nu"
 use $"($LIB)/render.nu"
 use $"($LIB)/runner.nu"
 use $"($LIB)/toolchain.nu"
+use $"($LIB)/tools.nu" [GIT]
 
 export def pre-push [self_cmd: list<string>, stdin_text: string]: nothing -> int {
   # Before anything is prepared: a branch without a policy is one jj-vet has
@@ -110,7 +111,7 @@ def message-of [root: string, path: string]: nothing -> string {
 }
 
 def comment-char [root: string]: nothing -> string {
-  let r = (^git -C $root config --get core.commentChar | complete)
+  let r = (^$GIT -C $root config --get core.commentChar | complete)
   let value = ($r.stdout | str trim)
   # "auto" picks a character per message; the default is the one it starts from.
   if $r.exit_code != 0 or ($value | is-empty) or $value == "auto" { "#" } else { $value }

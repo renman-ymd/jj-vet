@@ -3,6 +3,7 @@
 # how to remove it.
 
 use jj.nu
+use tools.nu [JJ]
 
 export const BLOCK_BEGIN = "# >>> jj-ci managed"
 const BLOCK_END = "# <<< jj-ci managed <<<"
@@ -71,7 +72,7 @@ export def find [repo: record, hooks_dir: any]: nothing -> list<record> {
   }
 
   let aliases = (
-    try { ^jj config list --user aliases | lines } catch { [] }
+    try { ^$JJ config list --user aliases | lines } catch { [] }
     | where { |l| $l =~ 'jj-ci' }
   )
   for a in $aliases {

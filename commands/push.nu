@@ -7,6 +7,7 @@ use $"($LIB)/policy.nu"
 use $"($LIB)/render.nu"
 use $"($LIB)/runner.nu"
 use $"($LIB)/legacy.nu"
+use $"($LIB)/tools.nu" [JJ]
 
 const OWN_FLAGS = [--no-verify --no-tug --fix --no-cache --verbose]
 const OWN_VALUE_FLAGS = [--stage --only --jobs]
@@ -103,7 +104,7 @@ export def invoke [self_cmd: list<string>, rest: list<string>]: nothing -> int {
 }
 
 def push-now [args: list<string>]: nothing -> int {
-  let r = (^jj git push ...$args | complete)
+  let r = (^$JJ git push ...$args | complete)
   print (($r.stdout + $r.stderr) | str trim)
   $r.exit_code
 }
