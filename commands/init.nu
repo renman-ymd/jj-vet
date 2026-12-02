@@ -32,10 +32,11 @@ const SKELETON = r#'
 # jj-vet policy for this repository.
 #
 # Checks run when you publish: `jj push` runs the "push" stage over what would
-# reach the remote, and `jj vet` runs the "ci" stage on demand. A check is just
-# a command; jj-vet decides which revisions to run it on and gets out of the way.
+# reach the remote, and `jj vet` runs the same stage on demand, over your
+# unpushed work. The GitHub action runs the "ci" stage. A check is just a
+# command; jj-vet decides which revisions to run it on and gets out of the way.
 #
-# Full key reference: the README that ships with jj-vet.
+# Every key: https://renman-ymd.github.io/jj-vet/reference/policy/
 
 [jj-vet]
 version = 1
@@ -62,13 +63,13 @@ SOURCES = 'root-glob:"src/**/*" ~ root-glob:"**/node_modules/**"'
 
 [checks.build]
 command = ["make", "build"]
-# stages = ["push"]        # push (the gate) | ci (jj vet) | any name you invent
+# stages = ["push"]        # push (the gate) | ci (the GitHub action) | your own
 # scope = "tip"            # tip: the commit being published | each: every one
 # paths = ["SOURCES"]      # skip the check when nothing matching changed…
 # pass-files = true        # …and append the matching paths to the command
 # requires = ["make"]      # skip when a tool is not on PATH
-# skip-if = ["sh", "-c", "test -z \"$CI\""]
-# skip-reason = "only outside CI"
+# skip-if = 'if ($env.CI? | is-not-empty) { exit 1 }'   # skip when this exits 0…
+# skip-reason = "runs in CI only"                        # …and say why
 # cache = true             # remember that this commit passed this check
 # workspace = true         # run in the real working copy, not an isolated one
 

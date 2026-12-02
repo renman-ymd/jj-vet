@@ -169,7 +169,9 @@ how you run a stage by hand.
 
 Add --help to any of them. Policy lives in jj-vet.toml, at the repository root,
 and is the same file whichever of the two you drive. In nushell, `use ($ROOT)`
-gives the same commands with native help."
+gives the same commands with native help.
+
+Documentation: https://renman-ymd.github.io/jj-vet/"
 }
 
 def push-help []: nothing -> string {
@@ -180,7 +182,7 @@ publishes it. Unknown arguments go to jj untouched.
 
   --no-verify     publish without running anything
   --no-tug        do not move the nearest bookmark forward
-  --fix           run jj fix over the published range first
+  --fix           run jj fix over reachable\(@, mutable\()) first
   --stage S       run a stage other than push
   --only NAME     run only this check \(repeatable)
   --no-cache      ignore remembered green results
