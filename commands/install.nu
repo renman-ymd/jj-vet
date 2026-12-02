@@ -40,6 +40,14 @@ export def invoke [
 }
 
 def hooks [self_cmd: list<string>]: nothing -> int {
+  # Git for Windows looks a hook's interpreter up by name on its own PATH, so
+  # being able to run jj-vet here proves nothing about that.
+  if (hook-style) == "nu" and (which nu | is-empty) {
+    err "nu is not on PATH, and the hooks written here would need git to find it there"
+    info "put the directory holding nu.exe on PATH, then run this again"
+    return 1
+  }
+
   let repo = (vcs detect "git")
   let dir = (git hooks-dir $repo.root $repo.git_dir)
   mkdir $dir
@@ -61,7 +69,7 @@ def hooks [self_cmd: list<string>]: nothing -> int {
   for name in $HOOKS {
     let dest = ($dir | path join $name)
     (body $name $self_cmd) | save --force --raw $dest
-    chmod +x $dest
+    if $nu.os-info.name != "windows" { ^chmod +x $dest }
   }
 
   let verb = (if $existed { "refreshed" } else { "wrote" })
@@ -84,6 +92,50 @@ def hooks [self_cmd: list<string>]: nothing -> int {
 # back to PATH, which covers a terminal, and says what to do when neither
 # works rather than leaving the user a bare "No such file or directory".
 def body [name: string, self_cmd: list<string>]: nothing -> string {
+  if (hook-style) == "nu" { nu-body $name $self_cmd } else { sh-body $name $self_cmd }
+}
+
+# sh everywhere but Windows, where a hook in sh would depend on the sh Git for
+# Windows bundles. JJ_VET_HOOK_STYLE lets the suite write either kind anywhere.
+def hook-style []: nothing -> string {
+  let forced = ($env | get -o JJ_VET_HOOK_STYLE | default "")
+  if $forced in ["sh" "nu"] { return $forced }
+  if $nu.os-info.name == "windows" { "nu" } else { "sh" }
+}
+
+# Git for Windows keeps only the last word of the #! line, `nu`, and starts the
+# nu.exe it finds on PATH with this file and the hook's arguments: no sh, and
+# no executable bit. That nu then starts the one jj-vet was installed with,
+# which the child inherits git's stdin from.
+def nu-body [name: string, self_cmd: list<string>]: nothing -> string {
+  let interpreter = ($self_cmd | first)
+  let entry = ($self_cmd | last)
+  let call = (
+    ["^$interpreter"] ++ (flags $name $self_cmd) ++ ["$entry" "hook" $name]
+    ++ (if $name == "commit-msg" { ["($args | first)"] } else { [] })
+    | str join " "
+  )
+  ([
+    "#!/usr/bin/nu"
+    $"($MARKER) Delete this file to remove the gate."
+    "# Re-run `jj-vet install` after anything that moves these two paths."
+    "def main [...args: string] {"
+    $"  let interpreter = r#'($interpreter)'#"
+    $"  let entry = r#'($entry)'#"
+    "  let interpreter = (if ($interpreter | path exists) { $interpreter } else { $nu.current-exe })"
+    "  if not ($entry | path exists) {"
+    $"    print -e \"jj-vet: cannot run the ($name) gate — jj-vet has moved.\""
+    "    print -e \"jj-vet: run `jj-vet install` in this repository to point the hook at it again.\""
+    "    exit 1"
+    "  }"
+    # jj-vet has already printed why it failed; Nushell's own error about an
+    # external command's exit code would only repeat it.
+    $"  try { ($call) } catch { exit 1 }"
+    "}"
+  ] | str join "\n") + "\n"
+}
+
+def sh-body [name: string, self_cmd: list<string>]: nothing -> string {
   let interpreter = ($self_cmd | first)
   let entry = ($self_cmd | last)
   let middle = (flags $name $self_cmd | each { |a| sh-quote $a } | str join " ")

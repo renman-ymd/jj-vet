@@ -113,11 +113,12 @@ def hook-state [repo: record, name: string]: nothing -> string {
 
   # The hook holds the absolute paths it was installed with, and a nix rebuild
   # moves them. It falls back to PATH, so a stale one still works in a
-  # terminal and fails in a GUI client, which is the confusing half.
+  # terminal and fails in a GUI client, which is the confusing half. An sh hook
+  # spells them nu='…', a Nushell one `let … = r#'…'#`.
   let stale = (
     $body
     | lines
-    | parse --regex "^(?:nu|entry)='(?<path>.*)'$"
+    | parse --regex "^\\s*(?:nu=|entry=|let interpreter = r#|let entry = r#)'(?<path>[^']*)'#?$"
     | get path
     | where { |p| not ($p | path exists) }
   )

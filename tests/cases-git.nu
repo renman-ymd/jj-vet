@@ -26,6 +26,26 @@ export def git-backend-cases []: nothing -> list<record> {
     }
 
     {
+      name: "a Nushell hook, as written on Windows, runs when nu alone starts it"
+      run: {|ctx|
+        let log = ($ctx.dir | path join "record.log")
+        let r = (with-env { JJ_VET_HOOK_STYLE: "nu" } { gated $ctx ((header) + (recorder $log)) })
+        let hook = (hook-path $r.work "pre-push")
+        (assert-eq (open --raw $hook | lines | first) "#!/usr/bin/nu"
+          "the hook names nu, the one word Git for Windows reads from that line")
+
+        git-commit $r.work "feat: one" { "a.txt": "one\n" }
+        let zero = ("" | fill --character "0" --width 40)
+        let refs = $"refs/heads/main (git-ok $r.work [rev-parse HEAD]) refs/heads/main ($zero)\n"
+        cd $r.work
+        let push = ($refs | ^$nu.current-exe $hook origin $r.remote | complete)
+        assert-eq $push.exit_code 0 "started the way Git for Windows starts it, with no --stdin, it passes"
+        (assert-eq (recorded $log) ["feat: policy" "feat: one"]
+          "having seen the refs git would send it")
+      }
+    }
+
+    {
       name: "a push that passes publishes what it checked"
       run: {|ctx|
         let log = ($ctx.dir | path join "record.log")
