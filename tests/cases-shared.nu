@@ -34,8 +34,8 @@ export def shared-cases []: nothing -> list<record> {
         let doctor = (jj-vet $work [doctor --vcs git])
         assert-ok $doctor "doctor runs with --vcs git"
         assert-eq (doctor-field $doctor.out "driven with") "git" "it reports the git backend"
-        (assert-eq (doctor-field $doctor.out "jj repository")
-          ($work | path join ".git" "jj-vet" "shadow")
+        (assert-eq (slashes (doctor-field $doctor.out "jj repository"))
+          (slashes ($work | path join ".git" "jj-vet" "shadow"))
           "and the shadow it keeps inside .git")
 
         # --here is the half that cannot be faked: under jj it is the revision

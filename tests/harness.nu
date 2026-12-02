@@ -16,12 +16,14 @@ const EMAIL = "tests@jj-vet.invalid"
 # case gets a directory of its own.
 export def sandbox []: nothing -> record {
   let root = (
-    $nu.temp-dir | path expand | path join $"jj-vet-tests-(random chars --length 8)"
+    $nu.temp-dir | path expand | path join $"jvt-(random chars --length 6)"
   )
   let home = ($root | path join "home")
   let config = ($root | path join "jj-config.toml")
 
   mkdir ($home | path join ".config")
+  mkdir ($home | path join "AppData" "Roaming")
+  mkdir ($home | path join "AppData" "Local")
   mkdir ($root | path join "work")
 
   # git.colocate is jj 0.45's doing: `jj git init` colocates by default there
@@ -43,6 +45,8 @@ export def sandbox []: nothing -> record {
     $"\temail = ($EMAIL)"
     "[init]"
     "\tdefaultBranch = main"
+    "[core]"
+    "\tautocrlf = false"
   ] | str join "\n") | save --force --raw ($home | path join ".gitconfig")
 
   { root: $root, home: $home, config: $config, work: ($root | path join "work") }
@@ -53,6 +57,9 @@ export def sandbox []: nothing -> record {
 export def sandbox-env [box: record]: nothing -> record {
   {
     HOME: $box.home
+    USERPROFILE: $box.home
+    APPDATA: ($box.home | path join "AppData" "Roaming")
+    LOCALAPPDATA: ($box.home | path join "AppData" "Local")
     XDG_CONFIG_HOME: ($box.home | path join ".config")
     XDG_CACHE_HOME: ($box.home | path join ".cache")
     XDG_DATA_HOME: ($box.home | path join ".local" "share")
@@ -63,7 +70,6 @@ export def sandbox-env [box: record]: nothing -> record {
     JJ_EMAIL: $EMAIL
 
     GIT_CONFIG_GLOBAL: ($box.home | path join ".gitconfig")
-    GIT_CONFIG_SYSTEM: "/dev/null"
     GIT_CONFIG_NOSYSTEM: "1"
     GIT_AUTHOR_NAME: $NAME
     GIT_AUTHOR_EMAIL: $EMAIL
@@ -145,8 +151,13 @@ export def write-files [dir: string, files: record]: nothing -> nothing {
   }
 }
 
+export def is-windows []: nothing -> bool {
+  $nu.os-info.name == "windows"
+}
+
+# Executable bits are a POSIX idea; Windows decides by extension.
 export def make-executable [dir: string, name: string]: nothing -> nothing {
-  ^chmod +x ($dir | path join $name)
+  if not (is-windows) { ^chmod +x ($dir | path join $name) }
 }
 
 # git records a symlink as a mode and a target rather than as a file, and what
@@ -156,7 +167,50 @@ export def write-symlink [dir: string, link: string, target: string]: nothing ->
   let at = ($dir | path join $link)
   mkdir ($at | path dirname)
   if ($at | path exists) { rm --force $at }
-  ^ln -s $target $at
+  make-symlink $at $target
+}
+
+# Nushell has no symlink command. `target` is as `ln -s` takes it: relative to
+# the directory holding the link, unless absolute.
+export def make-symlink [link: string, target: string]: nothing -> nothing {
+  if not (is-windows) {
+    ^ln -s $target $link
+    return
+  }
+
+  let resolved = ($link | path dirname | path join $target)
+  let flags = (if ($resolved | path type) == "dir" { ["/D"] } else { [] })
+  let r = (
+    ^cmd /c mklink ...$flags ($link | str replace --all "/" "\\") ($target | str replace --all "/" "\\")
+    | complete
+  )
+  if $r.exit_code != 0 {
+    error make --unspanned { msg: $"mklink failed for ($link):\n(($r.stdout + $r.stderr) | str trim)" }
+  }
+}
+
+# The reason a symlink cannot be made here, or null when one can. On Windows
+# that takes Developer Mode or an administrator; elsewhere it always can.
+export def symlink-unsupported [dir: string]: nothing -> any {
+  let target = ($dir | path join "symlink-probe-target")
+  let link = ($dir | path join "symlink-probe-link")
+  mkdir $dir
+  "" | save --force --raw $target
+  let reason = (try { make-symlink $link "symlink-probe-target"; null } catch { |e| $e.msg })
+  rm --force $link $target
+  if $reason == null { null } else { $"cannot create symlinks here: ($reason | str trim)" }
+}
+
+# What git accepts for `file://`, which on Windows wants a third slash before
+# the drive letter and no backslashes.
+export def file-url [path: string]: nothing -> string {
+  let p = (slashes $path)
+  if ($p | str starts-with "/") { $"file://($p)" } else { $"file:///($p)" }
+}
+
+# Paths printed by jj, git and jj-vet may use either separator on Windows.
+export def slashes [path: string]: nothing -> string {
+  $path | str replace --all '\' "/"
 }
 
 export def remote-sha [remote: string, ref: string]: nothing -> string {
@@ -240,17 +294,30 @@ export def header []: nothing -> string {
 export def recorder [log: string]: nothing -> string {
   r#'
 [checks.record]
-command = ["sh", "-c", "cat >> @LOG@; echo >> @LOG@"]
+command = '''
+($in | default "") + "\n" | save --append --raw @LOG@
+'''
 input = "description"
 cache = false
 stages = ["push", "ci"]
 '#
-  | str replace --all "@LOG@" $log
+  | str replace --all "@LOG@" (raw-path $log)
+}
+
+# A path as Nushell code for a check's command, which sits in a TOML literal
+# string: neither layer touches the backslashes of a Windows path.
+def raw-path [path: string]: nothing -> string {
+  "r#'" + $path + "'#"
 }
 
 export def recorded [log: string]: nothing -> list<string> {
   if not ($log | path exists) { return [] }
-  open --raw $log | lines | where { |l| ($l | str trim) != "" }
+  open --raw $log | lines | each { |l| $l | str trim --right --char "\r" } | where { |l| ($l | str trim) != "" }
+}
+
+# The same, for a log of file paths.
+export def recorded-paths [log: string]: nothing -> list<string> {
+  recorded $log | each { |l| slashes $l }
 }
 
 # Between the steps of a case: what was recorded up to here was setup, and the
@@ -264,26 +331,31 @@ export def forget [log: string]: nothing -> nothing {
 export def capture [log: string]: nothing -> string {
   r#'
 [checks.capture]
-command = ["sh", "-c", "cat > @LOG@"]
+command = '''
+$in | default "" | save --force --raw @LOG@
+'''
 input = "description"
 cache = false
 stages = ["push"]
 '#
-  | str replace --all "@LOG@" $log
+  | str replace --all "@LOG@" (raw-path $log)
 }
 
-# The trailing newline is nushell's, not the message's: piping a string to an
-# external command adds one.
 export def captured [log: string]: nothing -> string {
-  if not ($log | path exists) { "" } else { open --raw $log | str trim --right --char "\n" }
+  if not ($log | path exists) { "" } else {
+    open --raw $log | str replace --all "\r\n" "\n" | str trim --right --char "\n"
+  }
 }
 
-# A conventional-commits subject, near enough for a test: the verdict is
-# decided in END so that an empty message fails rather than never running.
+# A conventional-commits subject, near enough for a test. An empty message
+# fails rather than never running.
 export def subject-gate []: nothing -> string {
   r#'
 [checks.subject]
-command = ["awk", 'NR==1 { ok = ($0 ~ /^feat: ./) } END { exit !ok }']
+command = '''
+let subject = ($in | default "" | lines | get -o 0 | default "")
+if not ($subject =~ "^feat: .") { exit 1 }
+'''
 input = "description"
 cache = false
 stages = ["push"]
@@ -293,7 +365,7 @@ stages = ["push"]
 export def passing-check []: nothing -> string {
   r#'
 [checks.fine]
-command = ["true"]
+command = "true"
 cache = false
 stages = ["push", "ci"]
 '#
@@ -302,7 +374,7 @@ stages = ["push", "ci"]
 export def failing-check []: nothing -> string {
   r#'
 [checks.broken]
-command = ["false"]
+command = "exit 1"
 cache = false
 stages = ["push", "ci"]
 '#
@@ -314,12 +386,14 @@ stages = ["push", "ci"]
 export def counter [name: string, log: string, extra: string = ""]: nothing -> string {
   r#'
 [checks.@NAME@]
-command = ["sh", "-c", "echo ran >> @LOG@"]
+command = '''
+"ran\n" | save --append --raw @LOG@
+'''
 stages = ["push", "ci"]
 @EXTRA@
 '#
   | str replace --all "@NAME@" $name
-  | str replace --all "@LOG@" $log
+  | str replace --all "@LOG@" (raw-path $log)
   | str replace --all "@EXTRA@" $extra
 }
 
@@ -333,7 +407,7 @@ export def runs [log: string]: nothing -> int {
 export def formatter []: nothing -> string {
   r#'
 [format.tidy]
-command = ["true"]
+command = ["tidy"]
 patterns = ["glob:'**/*.txt'"]
 '#
 }
@@ -344,12 +418,19 @@ patterns = ["glob:'**/*.txt'"]
 export def tree-check [log: string]: nothing -> string {
   r#'
 [checks.tree]
-command = ["sh", "-c", "find . -name '*.txt' | sort >> @LOG@"]
+command = '''
+let found = (
+  glob **/*.txt
+  | each { |p| $p | path relative-to $env.PWD | path split | str join "/" }
+  | sort
+)
+($found | each { |p| $p + "\n" } | str join) | save --append --raw @LOG@
+'''
 pass-files = false
 cache = false
 stages = ["push"]
 '#
-  | str replace --all "@LOG@" $log
+  | str replace --all "@LOG@" (raw-path $log)
 }
 
 # Counts its inputs before using them, which is the difference between a gate
@@ -358,7 +439,9 @@ stages = ["push"]
 export def inputs-check []: nothing -> string {
   r#'
 [checks.inputs]
-command = ["sh", "-c", "test \"$(find . -name '*.txt' | wc -l)\" -gt 0"]
+command = '''
+if (glob **/*.txt | length) == 0 { exit 1 }
+'''
 pass-files = false
 cache = false
 stages = ["push"]
@@ -370,7 +453,15 @@ stages = ["push"]
 export def concrete-check []: nothing -> string {
   r#'
 [checks.concrete]
-command = ["sh", "-c", "test -f tool.sh && test -x tool.sh && test -L bin/tool && test -x bin/tool"]
+command = '''
+if ("tool.sh" | path type) != "file" { exit 1 }
+if ("bin/tool" | path type) != "symlink" { exit 1 }
+if $nu.os-info.name != "windows" {
+  for f in ["tool.sh" ("bin/tool" | path expand)] {
+    if not ((ls --long $f | get 0.mode) | str contains "x") { exit 1 }
+  }
+}
+'''
 pass-files = false
 cache = false
 stages = ["push"]
@@ -383,13 +474,16 @@ stages = ["push"]
 export def workspace-check [log: string]: nothing -> string {
   r#'
 [checks.inside]
-command = ["sh", "-c", "git rev-parse --show-toplevel >> @LOG@"]
+command = '''
+let top = (^git rev-parse --show-toplevel)
+$top + "\n" | save --append --raw @LOG@
+'''
 workspace = true
 pass-files = false
 cache = false
 stages = ["push"]
 '#
-  | str replace --all "@LOG@" $log
+  | str replace --all "@LOG@" (raw-path $log)
 }
 
 # Records the file list it was handed, one per line, so a case can assert what
@@ -400,12 +494,14 @@ export def files-check [log: string, fileset: string]: nothing -> string {
 WATCHED = '@FILESET@'
 
 [checks.files]
-command = ["sh", "-c", "for f in \"$@\"; do echo \"$f\" >> @LOG@; done", "files-check"]
+command = '''
+$files | each { |f| $f + "\n" } | str join | save --append --raw @LOG@
+'''
 paths = ["WATCHED"]
 cache = false
 stages = ["ci"]
 '#
-  | str replace --all "@LOG@" $log
+  | str replace --all "@LOG@" (raw-path $log)
   | str replace --all "@FILESET@" $fileset
 }
 
@@ -415,18 +511,73 @@ export def hook-path [work: string, name: string]: nothing -> string {
   $work | path join ".git" "hooks" $name
 }
 
+export def hook-is-nu [hook: string]: nothing -> bool {
+  (open --raw $hook | lines | first) == "#!/usr/bin/nu"
+}
+
+# Runs a hook the way git would on this platform: a Nushell hook by nu, which
+# is all Git for Windows does with its `#!/usr/bin/nu` line, and any other by
+# sh. `--bare-path` leaves nothing on PATH for the hook to fall back to.
+export def run-hook [
+  dir: string
+  hook: string
+  args: list<string>
+  --stdin: string = ""
+  --bare-path
+]: nothing -> record {
+  cd $dir
+  let run = {
+    let r = (if (hook-is-nu $hook) {
+      $stdin | ^$nu.current-exe $hook ...$args | complete
+    } else {
+      $stdin | ^/bin/sh $hook ...$args | complete
+    })
+    { code: $r.exit_code, out: (($r.stdout + $r.stderr) | plain) }
+  }
+  if $bare_path {
+    with-env { PATH: [($nu.temp-dir | path join "jj-vet-tests-no-such-dir")] } $run
+  } else {
+    do $run
+  }
+}
+
 # What a Nix update does to a hook: the interpreter it was installed with is no
 # longer where it was. Raises if there is no such line to break, so that a
 # change to the hook's shape fails here rather than passing vacuously.
 export def stale-interpreter [hook: string]: nothing -> nothing {
-  let body = (open --raw $hook)
-  let broken = ($body | str replace --regex "(?m)^nu='[^']*'$" "nu='/nonexistent/bin/nu'")
-  if $broken == $body {
+  strand-hook $hook "interpreter" "nu"
+}
+
+# The same for the jj-vet the hook was installed with. A Nushell hook falls
+# back to the nu running it, so this is the only way to leave one with nothing.
+export def stale-entry [hook: string]: nothing -> nothing {
+  strand-hook $hook "entry" "entry"
+}
+
+# `sh_name` is the variable a POSIX hook assigns, `nu_name` the one a Nushell
+# hook binds with a raw string.
+def strand-hook [hook: string, nu_name: string, sh_name: string]: nothing -> nothing {
+  let lines = (open --raw $hook | lines)
+  let sh_prefix = $"($sh_name)='"
+  let nu_prefix = $"let ($nu_name) = r#'"
+  let gone = (if $nu_name == "interpreter" { "/nonexistent/bin/nu" } else { "/nonexistent/mod.nu" })
+  let broken = (
+    $lines | each { |l|
+      if ($l | str starts-with $sh_prefix) {
+        $"($sh_prefix)($gone)'"
+      } else if ($l | str trim | str starts-with $nu_prefix) {
+        $"  ($nu_prefix)($gone)'#"
+      } else {
+        $l
+      }
+    }
+  )
+  if $broken == $lines {
     error make --unspanned {
-      msg: $"setup: found no interpreter line to break in ($hook):\n($body)"
+      msg: $"setup: found no ($nu_name) line to break in ($hook):\n($lines | str join (char newline))"
     }
   }
-  $broken | save --force --raw $hook
+  ($broken | str join "\n") + "\n" | save --force --raw $hook
 }
 
 # --- reading what jj-vet reported --------------------------------------------

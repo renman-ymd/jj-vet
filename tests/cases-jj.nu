@@ -16,7 +16,8 @@ export def jj-backend-cases []: nothing -> list<record> {
         let doctor = (jj-vet $work [doctor])
         assert-ok $doctor "doctor runs"
         assert-eq (doctor-field $doctor.out "driven with") "jj" "it reports the jj backend"
-        assert-eq (doctor-field $doctor.out "root") $work "and the repository it found"
+        (assert-eq (slashes (doctor-field $doctor.out "root")) (slashes $work)
+          "and the repository it found")
         (assert-not-in "jj repository" $doctor.out
           "there is no second repository to report, as there would be under git")
       }
@@ -212,7 +213,9 @@ export def jj-backend-cases []: nothing -> list<record> {
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (upper-formatter) + r#'
 [checks.shouted]
-command = ["sh", "-c", "test \"$(cat a.txt)\" = HELLO"]
+command = '''
+if (open --raw a.txt | str trim) != "HELLO" { exit 1 }
+'''
 pass-files = false
 cache = false
 stages = ["ci"]
@@ -224,7 +227,7 @@ stages = ["ci"]
 
         let fixed = (jj-vet $work [vet --stage ci --fix])
         assert-ok $fixed "with --fix the same check passes"
-        (assert-eq (open --raw ($work | path join "a.txt")) "HELLO\n"
+        (assert-eq (open --raw ($work | path join "a.txt") | str replace --all "\r\n" "\n") "HELLO\n"
           "and the working copy holds the formatted file")
       }
     }
@@ -260,7 +263,7 @@ stages = ["ci"]
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (upper-formatter) + (passing-check)))
         let dest = (jj-ok $work [config path --repo])
-        let own = "[fix.tools.mine]\ncommand = [\"true\"]\npatterns = [\"all()\"]\n"
+        let own = "[fix.tools.mine]\ncommand = [\"tidy\"]\npatterns = [\"all()\"]\n"
         mkdir ($dest | path dirname)
         $own | save --force --raw $dest
 
@@ -274,16 +277,18 @@ stages = ["ci"]
 }
 
 # Upper-cases every .txt file, named through a fileset so that both halves of
-# what jj-vet renders are in play.
+# what jj-vet renders are in play. `jj fix` runs the tool itself, as a program,
+# so this one is the nu running the suite.
 def upper-formatter []: nothing -> string {
   r#'
 [filesets]
 TXT = 'root-glob:"**/*.txt"'
 
 [format.upper]
-command = ["tr", "a-z", "A-Z"]
+command = ['@NU@', "--no-config-file", "--stdin", "-c", '$in | str upcase | print --no-newline']
 patterns = ["TXT"]
 '#
+  | str replace "@NU@" $nu.current-exe
 }
 
 # A jj repository whose `main` already exists on the remote and is tracked, so

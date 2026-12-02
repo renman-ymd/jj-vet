@@ -21,6 +21,10 @@
 # own throwaway, but a newer jj writes an operation log an older one cannot
 # read, and the checkout you are standing in is not one of the throwaways.
 #
+# A case may carry `skip: {|ctx| … }`, returning the reason it cannot run on
+# this machine or null. It is evaluated first; a skipped case is reported with
+# its reason and counted apart from the passes, and does not fail the run.
+#
 # The first failing case stops the run and keeps its directory, so that what
 # went wrong can be looked at rather than reconstructed.
 
@@ -98,7 +102,8 @@ def main [
 
   print ""
   if $outcome.failed == null {
-    print $"(ansi green_bold)ok(ansi reset) — (cases $outcome.passed) in (fmt $outcome.seconds)"
+    let skipped = (if $outcome.skipped > 0 { $", ($outcome.skipped) skipped" } else { "" })
+    print $"(ansi green_bold)ok(ansi reset) — (cases $outcome.passed)($skipped) in (fmt $outcome.seconds)"
     if not $keep { rm -rf $box.root }
     return
   }
@@ -111,17 +116,35 @@ def main [
 def run-groups [selected: list<record>, box: record, keep: bool]: nothing -> record {
   let started = (date now)
   mut passed = 0
+  mut skipped = 0
 
   for g in $selected {
     print ""
     print $"(ansi cyan_bold)($g.name)(ansi reset)"
 
-    for c in $g.cases {
-      let dir = ($box.work | path join (slug (label $g $c)))
+    for item in ($g.cases | enumerate) {
+      let c = $item.item
+      # Short on purpose: Windows refuses paths over 260 characters, and a git
+      # case nests jj-vet's own repository, then jj's 128-character index
+      # segment names, under this directory.
+      let dir = ($box.work | path join $"($g.name)-($item.index + 1)")
       mkdir $dir
       let at = (date now)
-      let failure = (try { do $c.run { dir: $dir, name: $c.name }; null } catch { |e| $e })
+      let ctx = { dir: $dir, name: $c.name }
+      let outcome = (try {
+        let reason = (if ($c | get -o skip) == null { null } else { do $c.skip $ctx })
+        if $reason == null { do $c.run $ctx }
+        { failure: null, reason: $reason }
+      } catch { |e| { failure: $e, reason: null } })
+      let failure = $outcome.failure
       let took = (fmt (((date now) - $at) / 1sec))
+
+      if $outcome.reason != null {
+        print $"  (ansi yellow)-(ansi reset) ($c.name | fill -a l -w 52) (ansi yellow)skipped: ($outcome.reason)(ansi reset)"
+        if not $keep { rm -rf $dir }
+        $skipped = $skipped + 1
+        continue
+      }
 
       if $failure == null {
         print $"  (ansi green)✓(ansi reset) ($c.name | fill -a l -w 52) (ansi dark_gray)($took)(ansi reset)"
@@ -135,6 +158,7 @@ def run-groups [selected: list<record>, box: record, keep: bool]: nothing -> rec
       print ($failure | get -o msg | default "the case raised an error with no message" | indent)
       return {
         passed: $passed
+        skipped: $skipped
         failed: (label $g $c)
         dir: $dir
         seconds: (((date now) - $started) / 1sec)
@@ -142,15 +166,11 @@ def run-groups [selected: list<record>, box: record, keep: bool]: nothing -> rec
     }
   }
 
-  { passed: $passed, failed: null, dir: null, seconds: (((date now) - $started) / 1sec) }
+  { passed: $passed, skipped: $skipped, failed: null, dir: null, seconds: (((date now) - $started) / 1sec) }
 }
 
 def label [g: record, c: record]: nothing -> string {
   $"($g.name)/($c.name)"
-}
-
-def slug [text: string]: nothing -> string {
-  $text | str lowercase | str replace --all --regex '[^a-z0-9]+' "-" | str trim --char "-"
 }
 
 def cases [n: int]: nothing -> string {

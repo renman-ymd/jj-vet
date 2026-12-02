@@ -62,13 +62,13 @@ export def setup-cases []: nothing -> list<record> {
         let log = ($ctx.dir | path join "count.log")
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (counter "count" $log) + r#'
 [checks.nightly]
-command = ["true"]
+command = "true"
 doc = "the slow one"
 requires = ["jj-vet-test-no-such-tool"]
 stages = ["ci"]
 
 [checks.retired]
-command = ["true"]
+command = "true"
 enabled = false
 stages = ["push", "ci"]
 '#))
@@ -125,7 +125,8 @@ stages = ["push", "ci"]
 
         let both = (jj-vet $work [install])
         assert-ok $both "install passes"
-        (assert-in $"push = [ ($push | each { |a| $'"($a)"' } | str join ' ') ];" $both.out
+        let quoted = ($push | each { |a| '"' + ($a | str replace --all '\' '\\') + '"' } | str join " ")
+        (assert-in $"push = [ ($quoted) ];" $both.out
           "the home-manager block names nu and mod.nu by absolute path")
 
         let toml = (jj-vet $work [install --format toml])
@@ -174,12 +175,13 @@ stages = ["push", "ci"]
 
     {
       name: "install --write refuses a config a dotfile manager owns"
+      skip: {|ctx| symlink-unsupported $ctx.dir }
       run: {|ctx|
         let work = (jj-repo ($ctx.dir | path join "repo"))
         let real = ($ctx.dir | path join "generated.toml")
         let link = ($ctx.dir | path join "jj-config.toml")
         cp $env.JJ_CONFIG $real
-        ^ln -s $real $link
+        make-symlink $link $real
 
         with-env { JJ_CONFIG: $link } {
           let r = (jj-vet $work [install --write])
@@ -208,7 +210,7 @@ stages = ["push", "ci"]
 
         let file = ($ctx.dir | path join "completions.nu")
         $default.out | save --force --raw $file
-        let loaded = (^$nu.current-exe --no-config-file -c $"source ($file)" | complete)
+        let loaded = (^$nu.current-exe --no-config-file -c $"source '($file)'" | complete)
         assert-eq $loaded.exit_code 0 "what it prints is a file nushell will source"
 
         let other = (jj-vet $work [completions fish])
@@ -223,7 +225,7 @@ stages = ["push", "ci"]
         let dir = ($ctx.dir | path join "plain")
         mkdir $dir
         let file = ($dir | path join "jj-vet.toml")
-        (header) + "[checks.message]\ncommand = [\"true\"]\ninput = \"description\"\n"
+        (header) + "[checks.message]\ncommand = \"true\"\ninput = \"description\"\n"
         | save --force --raw $file
 
         let r = (jj-vet $dir [policy $file --json])
@@ -266,7 +268,7 @@ stages = ["push", "ci"]
 
         let doctor = (jj-vet $work [doctor])
         assert-in ".jj-ci.toml" $doctor.out "doctor names the policy under its old name"
-        assert-in (".jj" | path join "jj-ci") $doctor.out "and the old state directory"
+        assert-in ".jj/jj-ci" (slashes $doctor.out) "and the old state directory"
         assert-in "# <<< jj-ci managed <<<" $doctor.out "and which lines of the rendered block to delete"
 
         let r = (jj-vet $work [vet])

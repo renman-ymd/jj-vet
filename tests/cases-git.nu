@@ -37,9 +37,8 @@ export def git-backend-cases []: nothing -> list<record> {
         git-commit $r.work "feat: one" { "a.txt": "one\n" }
         let zero = ("" | fill --character "0" --width 40)
         let refs = $"refs/heads/main (git-ok $r.work [rev-parse HEAD]) refs/heads/main ($zero)\n"
-        cd $r.work
-        let push = ($refs | ^$nu.current-exe $hook origin $r.remote | complete)
-        assert-eq $push.exit_code 0 "started the way Git for Windows starts it, with no --stdin, it passes"
+        let push = (run-hook $r.work $hook [origin $r.remote] --stdin $refs)
+        assert-eq $push.code 0 "started the way Git for Windows starts it, with no --stdin, it passes"
         (assert-eq (recorded $log) ["feat: policy" "feat: one"]
           "having seen the refs git would send it")
       }
@@ -198,6 +197,7 @@ export def git-backend-cases []: nothing -> list<record> {
     }
 
     {
+      skip: {|ctx| symlink-unsupported $ctx.dir }
       # The one case that would have caught the shadow being emptied with
       # `jj sparse set --clear`: since jj 0.46 `jj run` copies the workspace's
       # sparse patterns into the copies it checks out, so an emptied workspace
@@ -221,7 +221,7 @@ export def git-backend-cases []: nothing -> list<record> {
 
         let push = (git-run $r.work [push origin main])
         assert-ok $push "the push goes through"
-        (assert-eq (recorded $seen | sort) ["./a.txt" "./deep/b.txt"]
+        (assert-eq (recorded-paths $seen | sort) ["a.txt" "deep/b.txt"]
           "the copy jj run checked out held the revision's files, not an empty tree")
         (assert-in "✓" (verdict-of $push.out "inputs")
           "a check that counts what it globbed found something to do")
@@ -260,7 +260,7 @@ export def git-backend-cases []: nothing -> list<record> {
         assert-ok $rebuilt "a push with a stamp it does not recognise goes through too"
         assert-absent $sentinel "having thrown the old shadow away"
         assert-eq (open --raw $stamp | str trim) $shape "and stamped the shape it built instead"
-        (assert-eq (recorded $seen | sort) ["./a.txt" "./b.txt"]
+        (assert-eq (recorded-paths $seen | sort) ["a.txt" "b.txt"]
           "the rebuilt shadow hands checks the revision's files")
       }
     }
@@ -274,7 +274,7 @@ export def git-backend-cases []: nothing -> list<record> {
 
         let push = (git-run $r.work [push origin main])
         assert-ok $push "the push goes through"
-        (assert-eq (recorded $seen) [$r.work]
+        (assert-eq (recorded-paths $seen) [(slashes $r.work)]
           "the check ran where git itself would, which is what lets a hook runner work here")
       }
     }
@@ -345,7 +345,7 @@ export def git-backend-cases []: nothing -> list<record> {
         let r = (jj-vet $work [vet --here --stage ci])
         assert-ok $r "vet --here passes"
         assert-in "the working tree" $r.out "it says that is what it looked at"
-        (assert-eq (recorded $seen | sort) ["fresh.txt" "tracked.txt"]
+        (assert-eq (recorded-paths $seen | sort) ["fresh.txt" "tracked.txt"]
           "the uncommitted change and the untracked file matched, the ignored one did not")
 
         assert-eq (git-ok $work [status --porcelain]) $status "the working tree is as it was"
@@ -367,7 +367,7 @@ export def git-backend-cases []: nothing -> list<record> {
         mkdir $hooks
         let theirs = ($hooks | path join "pre-push")
         "#!/bin/sh\necho someone else got here first\n" | save --force --raw $theirs
-        ^chmod +x $theirs
+        make-executable $hooks "pre-push"
         let body = (open --raw $theirs)
 
         let r = (jj-vet $work [install])
@@ -402,15 +402,16 @@ export def git-backend-cases []: nothing -> list<record> {
         let r = (gated $ctx ((header) + (passing-check)))
         let hook = (hook-path $r.work "pre-push")
         stale-interpreter $hook
+        # A Nushell hook falls back to the nu that runs it, which always
+        # exists, so only a jj-vet that has moved leaves it nothing.
+        if (hook-is-nu $hook) { stale-entry $hook }
 
         # The hook itself, with nothing on PATH to fall back to. `command -v`
-        # is a shell builtin, so the hook still reaches its own fallback and
-        # finds nothing there; /bin/sh by absolute path because PATH is gone.
-        let ran = (with-env { PATH: "/nonexistent" } {
-          "" | ^/bin/sh $hook origin $r.remote | complete
-        })
-        assert ($ran.exit_code != 0) "the hook exits nonzero"
-        let said = (($ran.stdout + $ran.stderr) | plain)
+        # is a shell builtin, so an sh hook still reaches its own fallback and
+        # finds nothing there.
+        let ran = (run-hook $r.work $hook [origin $r.remote] --bare-path)
+        assert ($ran.code != 0) "the hook exits nonzero"
+        let said = $ran.out
         assert-in "cannot run the pre-push gate" $said "it says the gate could not run"
         assert-in "jj-vet install" $said "and what would put it back"
       }
@@ -477,7 +478,7 @@ export def git-backend-cases []: nothing -> list<record> {
         git-ok $up [push --quiet origin main]
 
         let shallow = ($ctx.dir | path join "shallow")
-        git-ok $ctx.dir [clone --quiet --depth 1 $"file://($remote)" $shallow]
+        git-ok $ctx.dir [clone --quiet --depth 1 (file-url $remote) $shallow]
         (assert-eq (git-ok $shallow [rev-parse --is-shallow-repository]) "true"
           "the clone really is shallow")
         assert-ok (jj-vet $shallow [install]) "install works in it"
@@ -504,8 +505,8 @@ export def git-backend-cases []: nothing -> list<record> {
 
         let doctor = (jj-vet $wt [doctor])
         assert-ok $doctor "doctor runs inside the worktree"
-        (assert-eq (doctor-field $doctor.out "jj repository")
-          ($r.work | path join ".git" "jj-vet" "shadow")
+        (assert-eq (slashes (doctor-field $doctor.out "jj repository"))
+          (slashes ($r.work | path join ".git" "jj-vet" "shadow"))
           "it reports the main repository's shadow, not one of its own")
         let gitdir = (git-ok $wt [rev-parse --path-format=absolute --git-dir])
         assert-absent ($gitdir | path join "jj-vet") "the worktree's own gitdir holds no second shadow"

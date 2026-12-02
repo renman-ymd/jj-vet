@@ -67,16 +67,20 @@ export def policy-cases []: nothing -> list<record> {
 WATCHED = 'root-glob:"src/**"'
 
 [checks.listed]
-command = "$files | str join '\n' | save --force '@FILES@'"
+command = '''
+$files | str join (char newline) | save --force --raw @FILES@
+'''
 paths = ["WATCHED"]
 cache = false
 
 [checks.described]
-command = "$in | save --force '@MESSAGE@'"
+command = '''
+$in | save --force --raw @MESSAGE@
+'''
 input = "description"
 cache = false
 '#
-          | str replace "@FILES@" $files | str replace "@MESSAGE@" $message)
+          | str replace "@FILES@" $"r#'($files)'#" | str replace "@MESSAGE@" $"r#'($message)'#")
         let work = (jj-policy-repo ($ctx.dir | path join "repo") $body)
         write-files $work { "src/a.txt": "a\n", "src/b.txt": "b\n", "other.txt": "o\n" }
 
@@ -176,7 +180,7 @@ cache = false
 
         write-files $work { "a.txt": "one\n", "sub/b.txt": "two\n" }
         assert-ok (jj-vet $work [vet --stage ci -r "@"]) "a run that matched passes"
-        (assert-eq (recorded $log | sort) ["a.txt" "sub/b.txt"]
+        (assert-eq (recorded-paths $log | sort) ["a.txt" "sub/b.txt"]
           "and the command was handed the files that matched, and only those")
       }
     }
@@ -186,13 +190,13 @@ cache = false
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + r#'
 [checks.tooled]
-command = ["true"]
+command = "true"
 requires = ["jj-vet-test-no-such-tool"]
 stages = ["ci"]
 
 [checks.gated]
-command = ["false"]
-skip-if = ["true"]
+command = "exit 1"
+skip-if = "true"
 skip-reason = "not on this machine"
 stages = ["ci"]
 '#))
@@ -230,15 +234,15 @@ stages = ["ci"]
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check)))
 
         for bad in [
-          { body: "[checks.fine]\ncommand = [\"true\"]\nbogus = 1\n", says: "unknown key(s) in checks.fine: bogus" }
+          { body: "[checks.fine]\ncommand = \"true\"\nbogus = 1\n", says: "unknown key(s) in checks.fine: bogus" }
           { body: "[nonsense]\nkey = 1\n", says: "unknown key(s) in top level: nonsense" }
           { body: "[checks.fine]\nstages = [\"push\"]\n", says: "checks.fine has no command" }
           { body: "[checks.fine]\ncommand = 3\n", says: "checks.fine.command must be Nushell code (a string), or a program" }
           { body: "[format.tidy]\ncommand = \"tidy\"\npatterns = [\"all()\"]\n", says: "format.tidy.command must be a list of strings" }
-          { body: "[checks.fine]\ncommand = [\"true\"]\nscope = \"all\"\n", says: "checks.fine.scope must be" }
-          { body: "[checks.fine]\ncommand = [\"true\"]\ninput = \"diff\"\n", says: "checks.fine.input must be" }
-          { body: "[format.tidy]\ncommand = [\"true\"]\n", says: "format.tidy has no patterns" }
-          { body: "[checks.fine\ncommand = [\"true\"]\n", says: "is not valid TOML" }
+          { body: "[checks.fine]\ncommand = \"true\"\nscope = \"all\"\n", says: "checks.fine.scope must be" }
+          { body: "[checks.fine]\ncommand = \"true\"\ninput = \"diff\"\n", says: "checks.fine.input must be" }
+          { body: "[format.tidy]\ncommand = [\"tidy\"]\n", says: "format.tidy has no patterns" }
+          { body: "[checks.fine\ncommand = \"true\"\n", says: "is not valid TOML" }
         ] {
           policy $work ((header) + $bad.body)
           let r = (jj-vet $work [vet])
@@ -258,13 +262,18 @@ stages = ["ci"]
         let log = ($ctx.dir | path join "boot.log")
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (r#'
 [bootstrap]
-command = ["sh", "-c", "echo boot >> @LOG@ && touch deps.marker"]
+command = '''
+"boot\n" | save --append --raw @LOG@
+touch deps.marker
+'''
 fingerprint = ["deps.lock"]
 
 [checks.deps]
-command = ["test", "-f", "deps.marker"]
+command = '''
+if not ("deps.marker" | path exists) { exit 1 }
+'''
 cache = false
-'# | str replace "@LOG@" $log)))
+'# | str replace "@LOG@" $"r#'($log)'#")))
         # Ignored, as node_modules or target/ would be: jj run keeps what is
         # ignored between runs and puts everything else back as committed.
         write-files $work { "deps.lock": "one\n", ".gitignore": "deps.marker\n" }
