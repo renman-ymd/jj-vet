@@ -117,6 +117,10 @@ stages = ["push", "ci"]
         (assert-eq ($bare.out | from toml | get aliases.vet) ["util" "exec" "--" "jj-vet" "vet"]
           "--on-path names it the way PATH would find it")
 
+        let typo = (jj-vet $work [install --format yaml])
+        assert-fails $typo "an unknown --format is refused"
+        assert-in "unknown format yaml" $typo.out "by name"
+
         (assert-in "not installed" (doctor-field (jj-vet $work [doctor]).out "alias jj vet")
           "and after all of that no alias exists")
       }

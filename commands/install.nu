@@ -20,6 +20,10 @@ export def invoke [
   write: bool
   backend: string
 ]: nothing -> int {
+  if $format not-in ["toml" "nix" "both"] {
+    error make --unspanned { msg: $"unknown format ($format): expected toml, nix or both" }
+  }
+
   # Outside a repository there is nothing to detect and nothing to install
   # into, but the aliases are still worth printing.
   let which = (try { vcs backend $backend } catch { "jj" })

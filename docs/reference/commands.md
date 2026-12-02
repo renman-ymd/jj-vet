@@ -193,7 +193,7 @@ symlink, as it is when a dotfile manager generates it.
 | --- | --- | --- |
 | `--write` | | Write the aliases into the user configuration. |
 | `--on-path` | | Make the aliases run `jj-vet` from `PATH`, not `nu` and `mod.nu` by absolute path. |
-| `--format` | `both` | `toml`, `nix` or `both`. Any other value prints nothing. |
+| `--format` | `both` | `toml`, `nix` or `both`. Any other value is refused. |
 
 In a git repository it writes the `pre-push` and `commit-msg` hooks instead,
 into the directory `git rev-parse --git-path hooks` names, which honours
