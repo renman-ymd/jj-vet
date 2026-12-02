@@ -14,25 +14,35 @@ permissions:
   contents: read
 
 jobs:
-  # The "ci" stage, over the checked-out state. actions/checkout fetches one
-  # commit unless told otherwise, and that is the right amount here: these
-  # checks judge a tree, not a history.
+  # The "ci" stage, over the checked-out state, on every platform jj-vet
+  # promises (ADR 0001): Linux, macOS and Windows, each on x64 and arm64.
+  # actions/checkout fetches one commit unless told otherwise, and that is the
+  # right amount here: these checks judge a tree, not a history.
   #
-  # jj-vet's own checks are sub-second, so fanning them out over five runners
-  # would cost far more than it saves. One job, the action's default path.
+  # shellcheck lints the action's bash scripts, the same files on every
+  # platform, so the Windows runners, whose images do not ship it, run the rest
+  # of the stage.
   checks:
     name: checks (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+          - os: ubuntu-24.04
+          - os: ubuntu-24.04-arm
+          - os: macos-latest
+          - os: macos-15-intel
+          - os: windows-latest
+            only: parse,load,toml,yaml,docs,tests
+          - os: windows-11-arm
+            only: parse,load,toml,yaml,docs,tests
 
     steps:
       - uses: actions/checkout@v5
 
-      # The ubuntu image ships shellcheck and the macOS one does not. Under
+      # The ubuntu images ship shellcheck and the macOS ones do not. Under
       # strict, a check that cannot run is a failure, so it is installed rather
       # than skipped.
       - name: Install shellcheck
@@ -40,24 +50,32 @@ jobs:
         run: brew install shellcheck
 
       - uses: ./
+        with:
+          only: ${{ matrix.only || '' }}
 
-  # The regression suite again, over the whole supported range of jj rather
-  # than only the newest. `jj run` is the one thing jj-vet leans on that has
-  # moved under it, 0.44 is the floor the README promises, and the `checks` job
-  # above already runs the suite at `latest` on both runners — so whatever
-  # ships next is covered the day it ships, without this list being touched.
+  # The regression suite again, over the supported ranges of jj and Nushell
+  # rather than only the newest, on one runner per operating system. The floors
+  # are promises: jj 0.44 for `jj run`, Nushell 0.115 as the oldest of the
+  # three latest minors. The `checks` job above already runs the suite at
+  # `latest` of both everywhere, so whatever ships next is covered the day it
+  # ships.
   #
   # `only: tests` because the rest of the stage judges a tree and has nothing
-  # to say about which jj is installed.
+  # to say about which versions are installed.
   versions:
-    name: tests (jj ${{ matrix.jj }}, ${{ matrix.os }})
+    name: tests (jj ${{ matrix.pin.jj }}, nu ${{ matrix.pin.nu }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        jj: ['0.44.0', '0.45.1', '0.46.0']
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+        pin:
+          - { jj: '0.44.0', nu: 'latest' }
+          - { jj: '0.45.1', nu: 'latest' }
+          - { jj: '0.46.0', nu: 'latest' }
+          - { jj: 'latest', nu: '0.115.0' }
+          - { jj: 'latest', nu: '0.116.1' }
 
     steps:
       - uses: actions/checkout@v5
@@ -65,7 +83,8 @@ jobs:
       - uses: ./
         with:
           only: tests
-          jj-version: ${{ matrix.jj }}
+          jj-version: ${{ matrix.pin.jj }}
+          nu-version: ${{ matrix.pin.nu }}
 
   # The Nix install, built and run on each system the flake exposes. `nix flake
   # check` only looks at the system it runs on, so a system with no runner here
