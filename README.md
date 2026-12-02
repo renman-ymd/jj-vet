@@ -77,11 +77,11 @@ Every key, and two worked examples: [the config file](docs/config.md).
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: renman-ymd/jj-vet@v1
+- uses: renman-ymd/jj-vet@v2
 ```
 
 That runs the `ci` stage over what the event added. There is no install step —
-the action *is* the tool. A second action, `renman-ymd/jj-vet/plan@v1`, reads the
+the action *is* the tool. A second action, `renman-ymd/jj-vet/plan@v2`, reads the
 same file and emits the stage as a job matrix, so you can run one GitHub job per
 check without the list existing twice. See [the GitHub
 action](docs/github-actions.md).

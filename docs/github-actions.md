@@ -9,7 +9,7 @@ the same way it does on a [git user's machine](./git.md).
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: renman-ymd/jj-vet@v1
+- uses: renman-ymd/jj-vet@v2
 ```
 
 There is no separate install step: the action *is* the tool, so the checkout
@@ -71,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - id: plan
-        uses: renman-ymd/jj-vet/plan@v1
+        uses: renman-ymd/jj-vet/plan@v2
 
   check:
     needs: plan
@@ -85,7 +85,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
-      - uses: renman-ymd/jj-vet@v1
+      - uses: renman-ymd/jj-vet@v2
         with:
           only: ${{ matrix.check }}
           revisions: ${{ needs.plan.outputs.revisions }}
