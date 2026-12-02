@@ -126,6 +126,40 @@ install hooks for every repository at once, through `core.hooksPath`, which
 would silence the ones a repository already has. Run `jj-vet install` in the
 repositories you want gated, as [below](#the-git-hooks).
 
+### Your policy as flake checks
+
+If you already run `nix flake check`, the flake export turns a stage of your
+`jj-vet.toml` into flake checks, so the list is not written twice:
+
+```nix
+{
+  inputs.jj-vet.url = "github:renman-ymd/jj-vet";
+
+  outputs = { self, nixpkgs, jj-vet }: {
+    checks.x86_64-linux = jj-vet.lib.checks {
+      pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      src = jj-vet.lib.source ./.;                    # your source, without .jj and .git
+      toolchain = self.devShells.x86_64-linux.ci;     # the devShell your policy names, if any
+      # stage = "ci"; exclude = [ "slow" ]; setup = "ln -s ${deps} node_modules";
+    };
+  };
+}
+```
+
+Each check of the stage becomes a derivation that runs it with jj-vet itself,
+`--here --strict`, over the whole source: `paths` is matched against every file,
+since a build has no parent to compare with, and a skip fails. Description
+checks are left out, since a build has no commit message, and `[bootstrap]`
+never runs, since a Linux build has no network: pass what it would fetch through
+`setup` instead, built by Nix. The devShell's packages are on each build's
+`PATH`.
+
+The policy is read by jj-vet, through import from derivation, so the defaults
+are jj-vet's own rather than a second copy of them in Nix. That has a cost:
+evaluating the checks builds jj-vet and reads the policy first, evaluating
+another system's checks needs a builder for that system, and a Nix with
+`allow-import-from-derivation = false` cannot use it at all.
+
 ## The git hooks
 
 In a git repository `jj-vet install` writes `pre-push` and `commit-msg` instead,

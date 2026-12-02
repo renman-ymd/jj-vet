@@ -65,7 +65,21 @@
             }
           )
         )
+        # jj-vet.toml's own ci stage, through the export it offers everyone
+        # else. Its `tests` check is the suite, already a check per group above.
+        // lib.mapAttrs' (name: lib.nameValuePair "vet-${name}") (
+          self.lib.checks {
+            pkgs = nixpkgs.legacyPackages.${system};
+            src = self.lib.source ./.;
+            toolchain = self.devShells.${system}.ci;
+            exclude = [ "tests" ];
+          }
+        )
       );
+
+      # lib.checks turns one stage of a policy into flake checks; lib.source is
+      # the source to hand it. See docs/install.md.
+      lib = import ./nix/lib.nix { inherit lib package; };
 
       homeModules.default = import ./nix/home-manager.nix { inherit version; };
     };
