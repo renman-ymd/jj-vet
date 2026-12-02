@@ -38,7 +38,6 @@ repository around it.
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `version` | integer | `1` | The policy format. A value above 1 prints a warning and is read as version 1. |
-| `autodetect` | boolean | `false` | With no `[checks]` at all, run the hook manager the repository already uses as one check. See [Autodetection](#autodetection). |
 | `toolchain` | string | none | A flake reference to a devShell. Where Nix is installed, every check, `skip-if`, `requires` lookup and the bootstrap run in it. A reference starting with `.` is resolved from the repository root. Must be a non-empty string. |
 
 ```toml
@@ -219,16 +218,3 @@ What the cache cannot see is a tool on `PATH` that was upgraded, or a lockfile
 outside the bootstrap's `fingerprint`; `--no-cache` and `cache = false` are for
 those. The entries live in `.jj/jj-vet/cache/`, or in `.git/jj-vet/shadow/.jj/`
 in a git repository.
-
-## Autodetection
-
-With `autodetect = true` and no `[checks]` table, jj-vet looks at the
-repository root for, in this order, `hk.pkl`, `lefthook.yml` or
-`lefthook.yaml`, `prek.toml`, and `.pre-commit-config.yaml`. The first one
-found becomes a single check, named after the tool, that runs the hook manager
-in the working copy, uncached. When `prek` is on `PATH`, it runs a
-pre-commit configuration in place of `pre-commit`.
-
-`jj-vet init --detect` looks for the same files and writes the check into the
-new policy, where you can edit it. Neither reads husky, a `.githooks/`
-directory, or hooks declared in Nix.

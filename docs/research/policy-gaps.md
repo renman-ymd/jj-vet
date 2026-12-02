@@ -168,25 +168,22 @@ into one per matching directory, each with its own name, verdict and cache
 entry, is possible, but check names would then depend on the tree, and the
 plan action and `--only` would have to follow them.
 
-### 5. Hook set-ups that `init --detect` does not read
+### 5. Hooks with no configuration file to read
 
-Three repositories declared hooks in a form detection does not know: husky
+Three repositories declared hooks outside a hook manager's usual file: husky
 with lint-staged in a JavaScript monorepo; a `.githooks/` directory with setup
 scripts that point `core.hooksPath` at it; and git-hooks.nix in a flake, which
 writes `.pre-commit-config.yaml` when someone enters the devShell, so the file
 is never committed.
 
-Detection checks whether `hk.pkl`, `lefthook.yml`, `lefthook.yaml`,
-`prek.toml` or `.pre-commit-config.yaml` exists at the repository root
-(`lib/detect.nu`), and writes one check that runs the hook manager.
+jj-vet reads no hook manager's configuration, so these are translated by hand
+like any other: each hook, or each command of a hook script, becomes a check
+(`docs/how-to/migrate-from-hooks.md`). The guide covers husky and
+`.githooks/`, and does not mention git-hooks.nix.
 
-The proposal is to recognise `.husky/pre-commit`, and a `pre-commit` script in
-a directory that a committed script assigns to `core.hooksPath`, and to write
-one check running it with `workspace = true`, as for the managers detected
-today. For git-hooks.nix, its input in `flake.lock` could produce a check that
-builds the flake's `pre-commit-check`. Each of these is a starting point. The
-documentation should say that splitting the hooks into one check each is what
-makes `paths`, the cache and `jj fix` useful.
+The proposal is for the guide to cover git-hooks.nix, whose hooks can be read
+from the generated `.pre-commit-config.yaml` once the devShell has been
+entered.
 
 ### 6. A description check meant for the push only
 

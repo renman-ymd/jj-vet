@@ -5,7 +5,6 @@ use $"($LIB)/git.nu"
 use $"($LIB)/vcs.nu"
 use $"($LIB)/policy.nu"
 use $"($LIB)/render.nu"
-use $"($LIB)/detect.nu"
 use $"($LIB)/legacy.nu"
 use $"($LIB)/toolchain.nu"
 use $"($LIB)/tools.nu" [JJ]
@@ -60,10 +59,6 @@ def policy-report [repo: record]: nothing -> int {
         "none — the hooks let every push and every message through"
       }
     )
-    let found = (detect probe $repo.root)
-    if $found != null {
-      info $"($found.marker) is present; `jj-vet init --detect` would wire ($found.name) up"
-    }
     return 0
   }
 

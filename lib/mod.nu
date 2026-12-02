@@ -10,5 +10,4 @@ export use toolchain.nu
 export use tools.nu
 export use version.nu
 export use runner.nu
-export use detect.nu
 export use legacy.nu

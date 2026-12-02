@@ -1,32 +1,10 @@
-# Both templates start on the line after their opening delimiter: a nushell raw
+# The skeleton starts on the line after its opening delimiter: a nushell raw
 # string cannot begin with `#` directly after `r#'`. The leading newline is
 # trimmed before the file is written.
 
 const LIB = path self "../lib"
 use $"($LIB)/log.nu" *
 use $"($LIB)/vcs.nu"
-use $"($LIB)/detect.nu"
-
-const RUNNER_TEMPLATE = r#'
-# jj-vet policy for this repository.
-#
-# Wired to @NAME@, detected from @MARKER@.
-#
-# workspace = true because @NAME@ is built on git: it wants a repository and an
-# index, and the copy `jj run` checks out is a plain directory with neither. So
-# this check looks at your working copy rather than at the revision being
-# published. Declaring the underlying tools directly (see the examples that
-# ship with jj-vet) is what gets you the revision-accurate version.
-
-[jj-vet]
-version = 1
-
-[checks.@NAME@]
-command = [@COMMAND@]
-workspace = true
-requires = ["@BIN@"]
-pass-files = @PASSFILES@
-'#
 
 const SKELETON = r#'
 # jj-vet policy for this repository.
@@ -79,7 +57,7 @@ command = ["make", "build"]
 # input = "description"    # the description arrives on stdin, no checkout
 '#
 
-export def invoke [detect_runner: bool, force: bool, backend: string]: nothing -> int {
+export def invoke [force: bool, backend: string]: nothing -> int {
   let root = (vcs workspace-root $backend)
   let dest = ($root | path join "jj-vet.toml")
 
@@ -88,27 +66,13 @@ export def invoke [detect_runner: bool, force: bool, backend: string]: nothing -
     return 1
   }
 
-  let found = (if $detect_runner { detect probe $root } else { null })
-  let body = (if $found != null { runner-template $found } else { $SKELETON })
-  ($body | str trim --left) + "\n" | save --force --raw $dest
+  ($SKELETON | str trim --left) + "\n" | save --force --raw $dest
 
   print $"(ansi green)✓(ansi reset) wrote ($dest)"
-  if $found != null {
-    info $"wired to ($found.name), detected from ($found.marker)"
-  }
   if (vcs backend $backend) == "jj" {
     info "edit it, then run `jj vet` to try it, or `jj push` to gate a publish"
   } else {
     info "edit it, then run `jj-vet vet` to try it, and `jj-vet install` to gate `git push`"
   }
   0
-}
-
-def runner-template [found: record]: nothing -> string {
-  $RUNNER_TEMPLATE
-  | str replace --all "@NAME@" $found.name
-  | str replace --all "@MARKER@" $found.marker
-  | str replace --all "@BIN@" $found.bin
-  | str replace --all "@COMMAND@" ($found.command | each { |a| $'"($a)"' } | str join ", ")
-  | str replace --all "@PASSFILES@" (if $found.pass-files { "true" } else { "false" })
 }

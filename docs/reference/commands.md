@@ -171,14 +171,11 @@ export uses this.
 ## `jj-vet init`
 
 ```text
-jj-vet init [--detect] [--force] [--vcs jj|git]
+jj-vet init [--force] [--vcs jj|git]
 ```
 
 Write a commented `jj-vet.toml` at the repository root. It refuses to replace
-an existing one unless `--force` is given. With `--detect`, a hook manager
-configured in the repository becomes the first check (see
-[Autodetection](policy.md#autodetection)); when none is found, the plain
-template is written, with no message saying so.
+an existing one unless `--force` is given.
 
 ## `jj-vet install`
 

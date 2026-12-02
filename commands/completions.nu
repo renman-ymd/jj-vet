@@ -83,7 +83,6 @@ def template []: nothing -> string {
 
   # Create a jj-vet.toml in this repository
   export extern "jj-vet init" [
-    --detect                  # start from a detected hook runner
     --force                   # overwrite an existing file
     --help(-h)
   ]

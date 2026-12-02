@@ -3,14 +3,13 @@
 # Everything else reads the normalised record `read` returns.
 
 use log.nu [warn]
-use detect.nu
 use version.nu [VERSION]
 
 export const FILE = "jj-vet.toml"
 export const FORMAT_KEYS = [command patterns enabled line-range-arg run-tool-if-zero-line-ranges]
 
 const TOP_KEYS = [jj-vet filesets bootstrap format checks]
-const META_KEYS = [version autodetect toolchain]
+const META_KEYS = [version toolchain]
 const CHECK_KEYS = [
   command stages scope input paths pass-files requires skip-if skip-reason enabled cache doc
   workspace
@@ -42,18 +41,10 @@ export def read [file: string]: nothing -> record {
   if $version > 1 {
     warn $"($file) declares version ($version); this jj-vet understands 1"
   }
-  let autodetect = ($meta | get -o autodetect | default false)
   let toolchain = ($meta | get -o toolchain)
   if $toolchain != null and (($toolchain | describe) != "string" or ($toolchain | str trim | is-empty)) {
     error make { msg: $"($file): [jj-vet] toolchain must be a flake reference to a devShell, e.g. \"./nix#ci\"" }
   }
-
-  let declared = ($doc | get -o checks | default {})
-  let source = (if ($declared | is-empty) and $autodetect {
-    detect suggest ($file | path dirname)
-  } else {
-    $declared
-  })
 
   let filesets = ($doc | get -o filesets | default {})
   let bootstrap = (normalize-bootstrap ($doc | get -o bootstrap) $file)
@@ -61,13 +52,12 @@ export def read [file: string]: nothing -> record {
     path: $file
     hash: ($raw | hash sha256 | str substring 0..15)
     version: $version
-    autodetect: $autodetect
     toolchain: $toolchain
     filesets: $filesets
     bootstrap: $bootstrap
     format: (normalize-format ($doc | get -o format | default {}) $file)
     checks: (
-      normalize-checks $source $file
+      normalize-checks ($doc | get -o checks | default {}) $file
       | each { |c| $c | insert identity (identity $c $filesets $bootstrap) }
     )
   }

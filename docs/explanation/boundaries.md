@@ -31,13 +31,11 @@ in `skip-if`, in a line of Nushell.
 
 ## No reading of CI workflows
 
-jj-vet does not turn a GitHub workflow into checks. The hook managers it can
-detect, pre-commit, prek, lefthook and hk, keep a list of commands in a stable
-format, and jj-vet only ever runs that list as one check. A workflow is a
-program: matrices to expand, setup steps to leave out, steps that change the
-runner before they run anything. Guessing at one would produce checks that
-run the wrong thing, with nothing to show that they do. The workflow reads the policy instead, through
-the GitHub action.
+jj-vet does not turn a GitHub workflow into checks. A workflow is a program:
+matrices to expand, setup steps to leave out, steps that change the runner
+before they run anything. Guessing at one would produce checks that run the
+wrong thing, with nothing to show that they do. The workflow reads the policy
+instead, through the GitHub action.
 
 ## No settings for where a check runs
 
@@ -47,12 +45,14 @@ things run, and a devShell named as the `toolchain` says which tools they run
 with. [Decision 0006](../adr/0006-toolchain-is-a-devshell-the-policy-names.md)
 explains why a Nix devShell is the one exception.
 
-## No hook manager detection unless asked
+## No reading of hook managers
 
-jj-vet runs a hook manager it finds only when the policy says
-`autodetect = true`, or when you ask `jj-vet init --detect` to write the check
-out. A repository's checks are what its policy says, not what happens to be
-lying around.
+jj-vet does not look for a pre-commit, lefthook or hk configuration. Those
+tools are built on git and want a repository and an index, while the copies
+jj-vet checks are plain directories, so the most jj-vet could do is run one in
+the working copy, which is not what is being published. A repository's checks
+are what its policy says, written one per hook as
+[Move from another hook manager](../how-to/migrate-from-hooks.md) shows.
 
 ## Prior art
 

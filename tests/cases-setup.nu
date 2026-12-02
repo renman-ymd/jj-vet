@@ -30,33 +30,6 @@ export def setup-cases []: nothing -> list<record> {
     }
 
     {
-      name: "init --detect starts from the hook runner it finds"
-      run: {|ctx|
-        let work = (jj-repo ($ctx.dir | path join "repo"))
-        write-files $work { "lefthook.yml": "pre-commit:\n  commands: {}\n" }
-
-        let r = (jj-vet $work [init --detect])
-        assert-ok $r "init --detect passes"
-        assert-in "wired to lefthook, detected from lefthook.yml" $r.out "naming what it found"
-        assert-eq (listed $work "push") ["lefthook"] "the policy holds a check for that runner"
-        (assert-in "workspace = true" (open --raw ($work | path join "jj-vet.toml"))
-          "run in the working copy, the only place a git-based runner works")
-      }
-    }
-
-    {
-      name: "init --detect with no runner writes the skeleton"
-      run: {|ctx|
-        let work = (jj-repo ($ctx.dir | path join "repo"))
-
-        let r = (jj-vet $work [init --detect])
-        assert-ok $r "init --detect passes"
-        assert-not-in "wired to" $r.out "claiming no runner"
-        assert-eq (listed $work "push") ["build"] "and the policy is the ordinary skeleton"
-      }
-    }
-
-    {
       name: "checks lists a stage without running it"
       run: {|ctx|
         let log = ($ctx.dir | path join "count.log")
@@ -237,19 +210,6 @@ stages = ["push", "ci"]
         assert ($check.identity | is-not-empty) "each check carries its identity"
 
         assert-fails (jj-vet $dir [policy ($dir | path join "absent.toml")]) "a missing file is an error"
-      }
-    }
-
-    {
-      name: "autodetect stands a detected runner in for checks the policy does not declare"
-      run: {|ctx|
-        let work = (jj-repo ($ctx.dir | path join "repo"))
-        "" | save --force --raw ($work | path join "lefthook.yml")
-        policy $work "[jj-vet]\nautodetect = true\n"
-        assert-eq (listed $work "push") ["lefthook"] "the runner becomes a push check"
-
-        policy $work ("[jj-vet]\nautodetect = true\n" + (passing-check))
-        assert-eq (listed $work "push") ["fine"] "until the policy declares checks of its own"
       }
     }
 

@@ -6,56 +6,13 @@ weight: 7
 jj has no hooks, so a repository that runs its checks through pre-commit,
 lefthook, hk, prek, husky or a `.githooks/` directory gets none of them when
 someone drives it with jj. This guide moves those checks into `jj-vet.toml`,
-first as they are, then one by one.
-
-## Keep the hook manager, run it from jj-vet
-
-`jj-vet init --detect` looks at the root of the repository for a hook manager's
-configuration and writes a policy that runs it:
-
-```text
-jj-vet init --detect
-```
-
-It recognises, in this order, `hk.pkl`, `lefthook.yml` or `lefthook.yaml`,
-`prek.toml`, and `.pre-commit-config.yaml`. For a pre-commit configuration, it
-writes:
-
-```toml
-[jj-vet]
-version = 1
-
-[checks.pre-commit]
-command = ["pre-commit", "run", "--files"]
-workspace = true
-requires = ["pre-commit"]
-pass-files = true
-```
-
-Edit that check before you rely on it. It has no `paths`, so jj-vet passes no
-file names, and `pre-commit run --files` with no names falls back to the files
-staged in git, which at push time is usually none. Add `paths` naming the files
-the hooks cover, or run `pre-commit run --all-files` instead.
-
-When none of those files is there, `init --detect` writes the usual commented
-template, without saying that it found nothing. It does not recognise husky, a
-`.githooks/` directory, or hooks declared in Nix.
-
-Instead of writing the check out, you can set `autodetect = true` in
-`[jj-vet]` and declare no checks at all; jj-vet then builds the same check each
-time it runs, uncached, and uses `prek` for a pre-commit configuration when
-`prek` is on `PATH`.
-
-The check has `workspace = true`, because these tools need a git repository and
-the copies jj-vet checks are plain directories. It therefore checks your
-working copy, not the commits being published, and it works only where the
-working copy is a git working tree: a git repository, or a colocated jj one.
+one check per hook.
 
 ## Move the hooks into checks
 
-Declared one by one, the same checks run on the commits being published, in
-copies jj-vet makes, and are remembered once they pass. Take each hook in
-turn. A pre-commit configuration such as:
+As checks, the hooks run on the commits being published, in copies jj-vet
+makes, and are remembered once they pass. Take each hook in turn. A pre-commit
+configuration such as:
 
 ```yaml
 repos:

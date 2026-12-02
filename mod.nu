@@ -86,12 +86,11 @@ export def --wrapped push [...rest: string]: nothing -> nothing {
 
 # Write a starting jj-vet.toml in this repository.
 export def init [
-  --detect # start from a hook runner already configured here
   --force # overwrite an existing file
   --vcs: string = "" # force jj or git, instead of reading the repository
 ]: nothing -> nothing {
   require-nushell
-  raise (commands init invoke $detect $force $vcs) "nothing written"
+  raise (commands init invoke $force $vcs) "nothing written"
 }
 
 # Wire jj-vet in: the two jj aliases, or the git hooks, whichever this is.
@@ -162,7 +161,7 @@ how you run a stage by hand.
 
   (ansi cyan)jj-vet checks(ansi reset) [stage] [--json]         list a stage without running it
   (ansi cyan)jj-vet policy(ansi reset) [file] [--json]          the policy, every default applied
-  (ansi cyan)jj-vet init(ansi reset) [--detect]                write a jj-vet.toml here
+  (ansi cyan)jj-vet init(ansi reset)                           write a jj-vet.toml here
   (ansi cyan)jj-vet install(ansi reset)                        the jj aliases, or the git hooks
   (ansi cyan)jj-vet completions(ansi reset) nushell            completions for those aliases
   (ansi cyan)jj-vet doctor(ansi reset)                         what works here, what does not
@@ -225,8 +224,8 @@ def --wrapped "main push" [...rest: string]: nothing -> nothing {
   try { push ...$rest } catch { |e| fail $e }
 }
 
-def "main init" [--detect, --force, --vcs: string = ""]: nothing -> nothing {
-  try { init --detect=$detect --force=$force --vcs $vcs } catch { |e| fail $e }
+def "main init" [--force, --vcs: string = ""]: nothing -> nothing {
+  try { init --force=$force --vcs $vcs } catch { |e| fail $e }
 }
 
 def "main install" [
