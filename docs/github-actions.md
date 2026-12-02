@@ -126,9 +126,11 @@ either let `bootstrap` do it, or mark the checks `workspace = true`.
 | `jj-version`, `nu-version` | `latest` | a version, `latest`, or `preinstalled` |
 | `token` | `github.token` | reads the release tags, to dodge the anonymous API limit |
 
-Both tools are installed from their own release tarballs, so nothing is compiled
-and no other action is involved. Pin them if you would rather a jj release could
-not change your build. Linux and macOS runners only: the checks are nushell, and
-`bin/jj-vet` is a symlink, neither of which survives a Windows runner intact.
+Both tools are installed from their own release archives, so nothing is
+compiled and no other action is involved. Pin them if you would rather a jj
+release could not change your build. Every GitHub-hosted runner works: Linux,
+macOS and Windows, on x64 and arm64. On Windows the action's steps run in the
+Git Bash the runner image ships, and your checks run as they do anywhere else,
+so a check written as Nushell code needs nothing more.
 
 The action outputs `revisions`, the revset it settled on.

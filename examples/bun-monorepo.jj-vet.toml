@@ -106,7 +106,7 @@ stages = ["ci"]
 command = ["bun", "run", "test:integration"]
 stages = ["ci"]
 cache = false
-skip-if = ["sh", "-c", "! docker info >/dev/null 2>&1"]
+skip-if = "if (try { ^docker info | complete | get exit_code } catch { 1 }) == 0 { exit 1 }"
 skip-reason = "no docker daemon (testcontainers); CI runs it"
 
 [checks.build]
@@ -114,8 +114,9 @@ command = ["bun", "run", "build"]
 stages = ["ci"]
 
 # The workflow builds the web app with the network unshared, to prove compiling
-# reaches out to nobody. That needs Linux and sudo, so on a mac it reports as
-# skipped instead of pretending to pass.
+# reaches out to nobody. That needs Linux and sudo, so on macOS or Windows it
+# reports as skipped instead of pretending to pass; being Linux-only, it can
+# stay in sh, while the skip-if, which runs everywhere, is Nushell.
 [checks.build-web-offline]
 command = [
   "sh",
@@ -124,5 +125,5 @@ command = [
 ]
 stages = ["ci"]
 cache = false
-skip-if = ["sh", "-c", "[ \"$(uname)\" != Linux ]"]
+skip-if = "if $nu.os-info.name == 'linux' { exit 1 }"
 skip-reason = "needs Linux network namespaces; CI runs it"

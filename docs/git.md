@@ -105,6 +105,16 @@ install` rewrites them**, and until you do, the hook falls back to `nu` on
 re-run it when there is no `nu` to fall back to. `jj-vet doctor` names a path
 that has moved. See [install.md](./install.md#the-git-hooks).
 
+**On Windows the hooks are Nushell scripts**, not `sh`. They start with
+`#!/usr/bin/nu`, and Git for Windows keeps only the last word of that line and
+runs the `nu.exe` it finds on `PATH` with the hook file: no `sh` anywhere, so
+nothing depends on the shell Git for Windows bundles. That is why `nu` must be
+on `PATH` there, and why `jj-vet install` refuses to write the hooks when it is
+not. Git's newer configuration-based hooks would not have avoided the shell —
+git runs those through `sh` whenever the command has arguments — and they need
+Git 2.54, which most distributions do not ship yet; [ADR
+0005](./adr/0005-git-hooks-are-files-written-per-platform.md) has the rest.
+
 ## What differs from the jj side
 
 **`--fix` is refused.** `jj fix` rewrites the commits it formats. Here those

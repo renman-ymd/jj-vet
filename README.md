@@ -99,9 +99,11 @@ action](docs/github-actions.md).
 
 ## Requirements
 
-jj **0.44+** (`jj run --ignore-changes`, `--passthrough`) and nushell. Developed
-and tested against jj 0.45.1 and nushell 0.115.1. No colocated git repository is
-needed, unlike the git-worktree approaches this replaces.
+jj **0.44+** (`jj run --ignore-changes`, `--passthrough`) and nushell **0.115+**
+(the latest release and the two minors before it). It runs natively wherever
+both ship builds: Linux, macOS and Windows, each on x64 and arm64, and CI runs
+it on all six. No colocated git repository is needed, unlike the git-worktree
+approaches this replaces, and Nix is never required.
 
 jj is required as a program, not as your version control system: in a git
 repository jj-vet keeps a jj repository of its own inside `.git`, and your

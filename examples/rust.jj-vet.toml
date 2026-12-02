@@ -37,17 +37,20 @@ patterns = ["RUST"]
 # ---------------------------------------------------------------------------
 
 # <scope>: <subject>, at most 72 characters, subject in the imperative.
-# Anything longer than a one-liner belongs in scripts/message.sh, invoked the
-# same way — the point is that jj-vet hands it the description and stays out.
+# Nushell code, so it runs the same on Linux, macOS and Windows; anything longer
+# belongs in scripts/message.nu, invoked as ["scripts/message.nu"] — the point
+# is that jj-vet hands it the description and stays out.
 #
-# The verdict is decided in END: a commit with no description produces no
-# input, so a rule that only fires on line one would never run and awk would
-# exit 0 — passing precisely when there is no message.
+# An empty description has no first line, and `get -o 0` makes that an empty
+# subject, which the pattern refuses: a message check must not pass precisely
+# when there is no message.
 [checks.message]
-command = [
-  "awk",
-  "NR==1 { ok = (length($0) <= 72 && $0 ~ /^[a-z0-9\\/-]+: [a-z]/) } END { exit !ok }",
-]
+command = '''
+let subject = ($in | default "" | lines | get -o 0 | default "")
+if ($subject | str length) > 72 or not ($subject =~ '^[a-z0-9/-]+: [a-z]') {
+  error make --unspanned { msg: $"expected <scope>: <subject> in at most 72 characters: ($subject)" }
+}
+'''
 input = "description"
 
 [checks.fmt]
@@ -86,5 +89,5 @@ command = ["cargo", "test", "--all-features", "--", "--ignored"]
 stages = ["ci"]
 cache = false
 requires = ["cargo"]
-skip-if = ["sh", "-c", "test -n \"$JJ_VET_OFFLINE\""]
+skip-if = "if ($env.JJ_VET_OFFLINE? | is-empty) { exit 1 }"
 skip-reason = "JJ_VET_OFFLINE is set"
