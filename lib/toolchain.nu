@@ -153,10 +153,14 @@ export def spawn [
   tc: record
 ]: nothing -> record {
   let started = (date now)
-  let result = (with-env $tc.env {
-    # Script mode sets these for jj-vet's own file, and a child nu that
-    # inherits them resolves relative paths, as nu-check does, from there.
-    hide-env -i CURRENT_FILE FILE_PWD PROCESS_PATH
+  # Script mode sets FILE_PWD to jj-vet's own directory, and a child nu that
+  # inherits it resolves relative paths, as nu-check does, from there. Nushell
+  # refuses to hide it from 0.117 on, so children are given their own directory.
+  let conversions = ($env.ENV_CONVERSIONS? | default {} | merge {
+    FILE_PWD: { from_string: {|s| $s }, to_string: {|_| $cwd } }
+  })
+  let result = (with-env ($tc.env | merge { ENV_CONVERSIONS: $conversions }) {
+    hide-env -i PROCESS_PATH
     cd $cwd
     if $verbose {
       # `complete` would capture the output --verbose exists to stream.
