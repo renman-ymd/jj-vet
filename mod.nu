@@ -8,6 +8,7 @@ const SELF = (path self | path expand)
 use $"($ROOT)/commands"
 use $"($ROOT)/lib/log.nu" [err]
 use $"($ROOT)/lib/runner.nu"
+use $"($ROOT)/lib/version.nu" [require-nushell]
 
 def self-cmd []: nothing -> list<string> {
   [$nu.current-exe "--no-config-file" $SELF]
@@ -43,6 +44,7 @@ export def vet [
   --strict # a check that cannot run here fails instead of being skipped
   --vcs: string = "" # force jj or git, instead of reading the repository
 ]: nothing -> nothing {
+  require-nushell
   raise (
     commands vet invoke (self-cmd) $vcs $stage $revisions $here $fix $no_cache (
       $only | split row "," | where { |s| ($s | str trim) != "" }
@@ -56,6 +58,7 @@ export def checks [
   --json # one line of JSON, for a CI matrix
   --vcs: string = "" # force jj or git, instead of reading the repository
 ]: nothing -> any {
+  require-nushell
   let rows = (commands checks invoke $stage $vcs)
   if $json { $rows | to json --raw } else { $rows }
 }
@@ -66,6 +69,7 @@ export def policy [
   --json # one line of JSON
   --vcs: string = "" # force jj or git, instead of reading the repository
 ]: nothing -> any {
+  require-nushell
   let read = (commands policy invoke $file $vcs)
   if $json { $read | to json --raw } else { $read }
 }
@@ -76,6 +80,7 @@ export def --wrapped push [...rest: string]: nothing -> nothing {
     print (push-help)
     return
   }
+  require-nushell
   raise (commands push invoke (self-cmd) $rest) "push aborted"
 }
 
@@ -85,6 +90,7 @@ export def init [
   --force # overwrite an existing file
   --vcs: string = "" # force jj or git, instead of reading the repository
 ]: nothing -> nothing {
+  require-nushell
   raise (commands init invoke $detect $force $vcs) "nothing written"
 }
 
@@ -95,6 +101,7 @@ export def install [
   --write # write them with `jj config set --user` instead of printing; jj only
   --vcs: string = "" # force jj or git, instead of reading the repository
 ]: nothing -> nothing {
+  require-nushell
   raise (
     commands install invoke (self-cmd) $format $on_path $write $vcs
   ) "not installed"
@@ -106,6 +113,7 @@ export def completions [
   --vet-alias: string = "vet" # name you gave the vet alias
   --push-alias: string = "push" # name you gave the push alias
 ]: nothing -> string {
+  require-nushell
   commands completions invoke $shell $vet_alias $push_alias
 }
 
@@ -113,6 +121,7 @@ export def completions [
 export def doctor [
   --vcs: string = "" # force jj or git, instead of reading the repository
 ]: nothing -> nothing {
+  require-nushell
   raise (
     commands doctor invoke $SELF $vcs
   ) "this repository has a problem"
@@ -124,6 +133,7 @@ export def doctor [
 # and reading nothing would let every push through.
 export def "hook pre-push" []: [nothing -> nothing, string -> nothing] {
   let refs = $in
+  require-nushell
   if $refs == null {
     error make --unspanned {
       msg: ("the pre-push hook must start nu with --stdin, or it cannot see what is pushed;"
@@ -136,6 +146,7 @@ export def "hook pre-push" []: [nothing -> nothing, string -> nothing] {
 export def "hook commit-msg" [
   file: string # the file holding the proposed message
 ]: nothing -> nothing {
+  require-nushell
   raise (commands hook commit-msg $file) "commit aborted"
 }
 
