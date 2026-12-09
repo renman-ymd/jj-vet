@@ -20,6 +20,8 @@ export def jj-backend-cases []: nothing -> list<record> {
           "and the repository it found")
         (assert-not-in "jj repository" $doctor.out
           "there is no second repository to report, as there would be under git")
+        (assert-not-in "Warning:" $doctor.out
+          "and jj's warning about a configuration with no aliases does not leak through")
       }
     }
 

@@ -73,10 +73,9 @@ export def find [repo: record, hooks_dir: any]: nothing -> list<record> {
     }
   }
 
-  let aliases = (
-    try { ^$JJ config list --user aliases | lines } catch { [] }
-    | where { |l| $l =~ 'jj-ci' }
-  )
+  # jj warns on stderr when the user configuration has no aliases at all.
+  let listed = (^$JJ config list --user aliases | complete)
+  let aliases = ($listed.stdout | lines | where { |l| $l =~ 'jj-ci' })
   for a in $aliases {
     $found = ($found | append {
       what: "jj alias", where: ($a | str replace --regex '\s*=.*$' ''),

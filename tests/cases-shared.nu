@@ -37,6 +37,8 @@ export def shared-cases []: nothing -> list<record> {
         (assert-eq (slashes (doctor-field $doctor.out "jj repository"))
           (slashes ($work | path join ".git" "jj-vet" "shadow"))
           "and the shadow it keeps inside .git")
+        (assert-not-in "Warning:" $doctor.out
+          "with no warning from jj about a configuration that has no aliases")
 
         # --here is the half that cannot be faked: under jj it is the revision
         # @, and under git a commit built out of the working tree.
