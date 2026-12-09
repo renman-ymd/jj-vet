@@ -137,7 +137,7 @@ def template []: nothing -> string {
   # Print the jj aliases, or in a git repository write the pre-push and commit-msg hooks
   export extern "jj-vet install" [
     --format: string@[toml nix both] # print the aliases as toml, nix or both; jj only (default: both)
-    --on-path # make the aliases run jj-vet from PATH; jj only
+    --on-path # make the aliases or the hooks run jj-vet from PATH
     --write # set the aliases with jj config set --user instead of printing them; jj only
 @VCS_FLAG@
     --help(-h) # show the flags

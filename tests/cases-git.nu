@@ -419,6 +419,71 @@ export def git-backend-cases []: nothing -> list<record> {
     }
 
     {
+      name: "a hook whose jj-vet has gone falls back to the one on PATH"
+      skip: {|ctx| if (is-windows) { "a Nushell hook has no jj-vet on PATH to fall back to" } else { null } }
+      run: {|ctx|
+        let log = ($ctx.dir | path join "record.log")
+        let r = (gated $ctx ((header) + (recorder $log)))
+        git-commit $r.work "feat: work" { "a.txt": "one\n" }
+        stale-entry (hook-path $r.work "pre-push")
+        let bin = (path-jj-vet $ctx.dir)
+
+        forget $log
+        let push = (with-env { PATH: ([$bin] ++ $env.PATH) } { git-run $r.work [push origin main] })
+        assert-ok $push "the push goes through"
+        (assert-eq (recorded $log) ["feat: policy" "feat: work"]
+          "once the jj-vet on PATH has checked the refs git sent")
+      }
+    }
+
+    {
+      name: "install --on-path writes hooks that run jj-vet from PATH"
+      skip: {|ctx| if (is-windows) { "only an sh hook can run jj-vet from PATH" } else { null } }
+      run: {|ctx|
+        let log = ($ctx.dir | path join "record.log")
+        let work = (git-repo ($ctx.dir | path join "repo"))
+        let remote = (bare-remote ($ctx.dir | path join "remote.git"))
+        policy $work ((header) + (recorder $log))
+        git-commit $work "feat: policy" {}
+        git-ok $work [remote add origin $remote]
+
+        assert-ok (jj-vet $work [install --on-path]) "install --on-path writes the hooks"
+        let hook = (hook-path $work "pre-push")
+        assert-not-in (entry) (open --raw $hook) "naming no path of jj-vet's"
+        (assert-in "runs jj-vet from PATH" (doctor-field (jj-vet $work [doctor]).out "hook pre-push")
+          "as doctor reports")
+
+        let bin = (path-jj-vet $ctx.dir)
+        with-env { PATH: ([$bin] ++ $env.PATH) } {
+          forget $log
+          git-ok $work [commit --quiet --allow-empty -m "feat: checked"]
+          assert-eq (recorded $log) ["feat: checked"] "the commit-msg hook ran the description check"
+
+          forget $log
+          let push = (git-run $work [push origin main])
+          assert-ok $push "a push runs the jj-vet on PATH"
+          (assert-eq (recorded $log) ["feat: policy" "feat: checked"]
+            "over the refs git sent it")
+        }
+
+        let none = (run-hook $work $hook [origin $remote] --bare-path)
+        assert ($none.code != 0) "with no jj-vet on PATH, the hook refuses"
+        assert-in "jj-vet is not on PATH" $none.out "saying so"
+      }
+    }
+
+    {
+      name: "install --on-path refuses to write Nushell hooks"
+      run: {|ctx|
+        let work = (git-repo ($ctx.dir | path join "repo"))
+        let r = (with-env { JJ_VET_HOOK_STYLE: "nu" } { jj-vet $work [install --on-path] })
+        assert-fails $r "it refuses"
+        assert-in "cannot run jj-vet from PATH" ($r.out | unwrapped) "saying why"
+        assert-absent (hook-path $work "pre-push") "and writes nothing"
+      }
+    }
+
+    {
       name: "install repairs a hook whose paths have moved"
       run: {|ctx|
         let r = (gated $ctx ((header) + (passing-check)))
@@ -581,4 +646,15 @@ def gated [ctx: record, body: string]: nothing -> record {
   git-ok $work [remote add origin $remote]
   assert-ok (jj-vet $work [install]) "jj-vet install writes the hooks"
   { work: $work, remote: $remote }
+}
+
+# A `jj-vet` on PATH that starts nu without --stdin, as the Nix package's
+# wrapper and a symlink to mod.nu both do. Returns the directory holding it.
+def path-jj-vet [dir: string]: nothing -> string {
+  let bin = ($dir | path join "path-bin")
+  mkdir $bin
+  let quoted = ((self-cmd) | each { |a| "'" + ($a | str replace --all "'" "'\\''") + "'" } | str join " ")
+  ("#!/bin/sh\nexec " + $quoted + " \"$@\"\n") | save --force --raw ($bin | path join "jj-vet")
+  make-executable $bin "jj-vet"
+  $bin
 }

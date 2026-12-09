@@ -68,9 +68,25 @@ changes, run `jj-vet install` again: it rewrites the paths in place. Under Nix,
 the path of `nu` changes with every Nushell update.
 
 Until you do, a hook whose `nu` has moved uses the `nu` on `PATH` instead, if
-there is one. A hook whose `mod.nu` has moved refuses the push and tells you to
-run `jj-vet install` again. `jj-vet doctor` reports a hook whose paths have
-moved.
+there is one. A hook whose `mod.nu` is gone, after a Nix garbage collection for
+example, runs the `jj-vet` on `PATH` instead. With neither, it refuses the push
+and tells you to run `jj-vet install` again. `jj-vet doctor` reports a
+hook whose paths have moved.
+
+## Run jj-vet from `PATH`
+
+If `jj-vet` is always on the `PATH` git runs hooks with, as it is in a terminal
+inside a Nix devShell that provides it, the hooks can name nothing else:
+
+```text
+jj-vet install --on-path
+```
+
+Such a hook never goes stale, and suits a `core.hooksPath` directory you
+commit, which cannot hold the paths of one machine. A graphical git client that
+does not start with that `PATH` cannot run it, and the hook refuses the push
+there, saying `jj-vet` is not on `PATH`. On Windows, `install --on-path`
+refuses, since nothing named `jj-vet` runs from `PATH` there.
 
 ## On Windows
 

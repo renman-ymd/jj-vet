@@ -145,13 +145,21 @@ def hook-state [repo: record, name: string]: nothing -> record {
   # moves them. It falls back to PATH, so a stale one still works in a
   # terminal and fails in a GUI client, which is the confusing half. An sh hook
   # spells them nu='…', a Nushell one `let … = r#'…'#`.
-  let stale = (
+  let named = (
     $body
     | lines
     | parse --regex "^\\s*(?:nu=|entry=|let interpreter = r#|let entry = r#)'(?<path>[^']*)'#?$"
     | get path
-    | where { |p| not ($p | path exists) }
   )
+  # Written with --on-path, it names nothing and runs whatever jj-vet is on PATH.
+  if ($named | is-empty) {
+    return (if (which jj-vet | is-empty) {
+      problem $"($path) — runs jj-vet from PATH, and there is none on it"
+    } else {
+      fine $"($path) — runs jj-vet from PATH"
+    })
+  }
+  let stale = ($named | where { |p| not ($p | path exists) })
   if ($stale | is-empty) {
     fine $path
   } else {

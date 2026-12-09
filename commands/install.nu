@@ -31,7 +31,7 @@ export def invoke [
   # Outside a repository there is nothing to detect and nothing to install
   # into, but the aliases are still worth printing.
   let which = (try { vcs backend $backend } catch { "jj" })
-  if $which == "git" { return (hooks $self_cmd) }
+  if $which == "git" { return (hooks $self_cmd $on_path) }
 
   # The nu and the mod.nu by absolute path, not a `jj-vet` on PATH: that needs
   # a shebang and a symlink or an executable bit, which Windows has none of.
@@ -47,7 +47,15 @@ export def invoke [
   0
 }
 
-def hooks [self_cmd: list<string>]: nothing -> int {
+def hooks [self_cmd: list<string>, on_path: bool]: nothing -> int {
+  if $on_path and (hook-style) == "nu" {
+    error make --unspanned {
+      msg: "A hook written for Nushell cannot run jj-vet from PATH."
+      code: "jj-vet::args::invalid"
+      help: "On Windows nothing named jj-vet runs from PATH, so these hooks name nu and mod.nu by path. Run this again without --on-path."
+    }
+  }
+
   # Git for Windows looks a hook's interpreter up by name on its own PATH, so
   # being able to run jj-vet here proves nothing about that.
   if (hook-style) == "nu" and (which nu | is-empty) {
@@ -70,7 +78,7 @@ def hooks [self_cmd: list<string>]: nothing -> int {
   if ($blocked | is-not-empty) {
     err ($"($dir) already has a ($blocked | get name | str join ' and ') hook that jj-vet did not write."
       + "\nAdd these lines to it yourself, or move it aside and run this again:")
-    for h in $blocked { print ""; print (body $h.name $self_cmd) }
+    for h in $blocked { print ""; print (body $h.name $self_cmd $on_path) }
     return 1
   }
 
@@ -78,14 +86,14 @@ def hooks [self_cmd: list<string>]: nothing -> int {
 
   for name in $HOOKS {
     let dest = ($dir | path join $name)
-    (body $name $self_cmd) | save --force --raw $dest
+    (body $name $self_cmd $on_path) | save --force --raw $dest
     if $nu.os-info.name != "windows" { ^chmod +x $dest }
   }
 
   let verb = (if $existed { "refreshed" } else { "wrote" })
   print $"(ansi green)✓(ansi reset) ($verb) ($HOOKS | str join ' and ') in ($dir)"
   if $existed {
-    info $"they now run ($self_cmd | first)"
+    info $"they now run (if $on_path { 'jj-vet from PATH' } else { $self_cmd | first })"
   } else {
     info "`git push` now runs the push stage over what it would publish"
     info "the commit-msg hook runs every description check against the message"
@@ -98,11 +106,12 @@ def hooks [self_cmd: list<string>]: nothing -> int {
 # has none of the user's PATH.
 #
 # That path is not forever: under Nix it moves on every update of nushell, and
-# jj-vet itself moves whenever it is reinstalled elsewhere. So the hook falls
-# back to PATH, which covers a terminal, and says what to do when neither
-# works rather than leaving the user a bare "No such file or directory".
-def body [name: string, self_cmd: list<string>]: nothing -> string {
-  if (hook-style) == "nu" { nu-body $name $self_cmd } else { sh-body $name $self_cmd }
+# jj-vet itself moves whenever it is reinstalled elsewhere or garbage-collected.
+# So the hook falls back to PATH, which covers a terminal, and says what to do
+# when neither works rather than leaving the user a bare "No such file or
+# directory". With --on-path it names nothing, and runs jj-vet from PATH alone.
+def body [name: string, self_cmd: list<string>, on_path: bool]: nothing -> string {
+  if (hook-style) == "nu" { nu-body $name $self_cmd } else { sh-body $name $self_cmd $on_path }
 }
 
 # sh everywhere but Windows, where a hook in sh would depend on the sh Git for
@@ -145,11 +154,33 @@ def nu-body [name: string, self_cmd: list<string>]: nothing -> string {
   ] | str join "\n") + "\n"
 }
 
-def sh-body [name: string, self_cmd: list<string>]: nothing -> string {
+def sh-body [name: string, self_cmd: list<string>, on_path: bool]: nothing -> string {
+  let tail = (if $name == "commit-msg" { ' "$1"' } else { "" })
+  # A jj-vet on PATH starts nu without --stdin, so the hook reads git's refs
+  # itself and hands them over.
+  let from_path = (if $name == "pre-push" {
+    ['refs=$(cat)' 'exec jj-vet hook pre-push --refs "$refs"']
+  } else {
+    [$"exec jj-vet hook ($name)($tail)"]
+  })
+
+  if $on_path {
+    return (([
+      "#!/bin/sh"
+      $"($MARKER) Delete this file to remove the gate."
+      "# Runs the jj-vet on the PATH git runs hooks with."
+      'if ! command -v jj-vet >/dev/null 2>&1; then'
+      $'  echo "jj-vet: cannot run the ($name) gate — jj-vet is not on PATH." >&2'
+      '  echo "jj-vet: put it there, or run \`jj-vet install\` without --on-path to name it by path." >&2'
+      '  exit 1'
+      'fi'
+      ...$from_path
+    ] | str join "\n") + "\n")
+  }
+
   let interpreter = ($self_cmd | first)
   let entry = ($self_cmd | last)
   let middle = (flags $name $self_cmd | each { |a| sh-quote $a } | str join " ")
-  let tail = (if $name == "commit-msg" { ' "$1"' } else { "" })
   ([
     "#!/bin/sh"
     $"($MARKER) Delete this file to remove the gate."
@@ -160,13 +191,16 @@ def sh-body [name: string, self_cmd: list<string>]: nothing -> string {
     'if [ ! -x "$nu" ]; then'
     '  nu=$(command -v nu 2>/dev/null) || nu=""'
     'fi'
-    'if [ -z "$nu" ] || [ ! -f "$entry" ]; then'
-    $'  echo "jj-vet: cannot run the ($name) gate — nushell or jj-vet has moved." >&2'
-    '  echo "jj-vet: run \`jj-vet install\` in this repository to point the hook at them again." >&2'
-    '  exit 1'
+    'if [ -n "$nu" ] && [ -f "$entry" ]; then'
+    $"  exec \"$nu\" ($middle) \"$entry\" hook ($name)($tail)"
+    'fi'
+    'if command -v jj-vet >/dev/null 2>&1; then'
+    ...($from_path | each { |l| "  " + $l })
     'fi'
     ""
-    $"exec \"$nu\" ($middle) \"$entry\" hook ($name)($tail)"
+    $'echo "jj-vet: cannot run the ($name) gate — nushell or jj-vet has moved." >&2'
+    'echo "jj-vet: run \`jj-vet install\` in this repository to point the hook at them again." >&2'
+    'exit 1'
   ] | str join "\n") + "\n"
 }
 

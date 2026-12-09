@@ -104,7 +104,7 @@ export def init [
 # Print the jj aliases, or in a git repository write the pre-push and commit-msg hooks.
 export def install [
   --format: string@[toml nix both] = "both" # print the aliases as toml, nix or both; jj only
-  --on-path # make the aliases run jj-vet from PATH; jj only
+  --on-path # make the aliases or the hooks run jj-vet from PATH
   --write # set the aliases with jj config set --user instead of printing them; jj only
   --vcs: string@[jj git] = "" # treat the repository as jj or git, instead of detecting it
 ]: nothing -> nothing {
@@ -136,20 +136,23 @@ export def doctor [
 }
 
 # Run as git's pre-push hook: the push stage over the refs git is about to send.
-export def "hook pre-push" []: [nothing -> nothing, string -> nothing] {
-  let refs = $in
+export def "hook pre-push" [
+  --refs: string # the lines git sent on stdin, from a hook that cannot start nu with --stdin
+]: [nothing -> nothing, string -> nothing] {
+  let piped = $in
+  let given = (if $refs != null { $refs } else { $piped })
   require-nushell
   # git hands the refs over on stdin, which reaches a script only when nu was
   # started with --stdin. Reading nothing would let every push through.
-  if $refs == null {
+  if $given == null {
     error make --unspanned {
       msg: "The pre-push hook cannot see what is being pushed."
       code: "jj-vet::hook::stdin"
-      help: "It must start nu with --stdin. Run `jj-vet install` to write it again."
+      help: "It must start nu with --stdin, or pass git's lines with --refs. Run `jj-vet install` to write it again."
     }
   }
   require-jj
-  raise (commands hook pre-push (self-cmd) $refs) "Push aborted."
+  raise (commands hook pre-push (self-cmd) $given) "Push aborted."
 }
 
 # Run as git's commit-msg hook: every description check over the proposed message.
@@ -264,7 +267,7 @@ def "main init" [
 # Print the jj aliases, or in a git repository write the pre-push and commit-msg hooks.
 def "main install" [
   --format: string@[toml nix both] = "both" # print the aliases as toml, nix or both; jj only
-  --on-path # make the aliases run jj-vet from PATH; jj only
+  --on-path # make the aliases or the hooks run jj-vet from PATH
   --write # set the aliases with jj config set --user instead of printing them; jj only
   --vcs: string@[jj git] = "" # treat the repository as jj or git, instead of detecting it
 ]: nothing -> nothing {
@@ -272,9 +275,11 @@ def "main install" [
 }
 
 # Run as git's pre-push hook: the push stage over the refs git is about to send.
-def "main hook pre-push" []: [nothing -> nothing, string -> nothing] {
-  let refs = $in
-  try { $refs | hook pre-push } catch { |e| fail $e }
+def "main hook pre-push" [
+  --refs: string # the lines git sent on stdin, from a hook that cannot start nu with --stdin
+]: [nothing -> nothing, string -> nothing] {
+  let piped = $in
+  try { $piped | hook pre-push --refs $refs } catch { |e| fail $e }
 }
 
 # Run as git's commit-msg hook: every description check over the proposed message.

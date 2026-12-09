@@ -192,7 +192,7 @@ symlink, as it is when a dotfile manager generates it.
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--write` | | Write the aliases into the user configuration. |
-| `--on-path` | | Make the aliases run `jj-vet` from `PATH`, not `nu` and `mod.nu` by absolute path. |
+| `--on-path` | | Make the aliases, or the hooks, run `jj-vet` from `PATH`, not `nu` and `mod.nu` by absolute path. |
 | `--format` | `both` | `toml`, `nix` or `both`. Any other value is refused. |
 
 In a git repository it writes the `pre-push` and `commit-msg` hooks instead,
@@ -200,7 +200,12 @@ into the directory `git rev-parse --git-path hooks` names, which honours
 `core.hooksPath`. A hook jj-vet wrote is replaced. If either hook exists and
 jj-vet did not write it, neither is written, and the script jj-vet would have
 written is printed for you to merge by hand. On Windows, `nu` must be on
-`PATH`, or `install` refuses. The jj-only flags are ignored.
+`PATH`, or `install` refuses. `--write` and `--format` are ignored.
+
+A hook names `nu` and `mod.nu` by absolute path, and falls back to the `nu`
+and then the `jj-vet` on `PATH` when those have moved. With `--on-path`, it
+runs the `jj-vet` on `PATH` alone. On Windows, where the hooks are written for
+Nushell, `--on-path` is refused.
 
 ## `jj-vet completions`
 
@@ -270,7 +275,9 @@ asks Nix for its environment and does not keep it.
 What the installed git hooks run; not meant to be typed.
 
 `pre-push` reads git's ref lines from standard input, so `nu` must be started
-with `--stdin`. It runs the `push` stage, not strict, over
+with `--stdin`. A hook that runs the `jj-vet` on `PATH`, which starts `nu`
+without it, reads the lines itself and passes them with `--refs`. It runs the
+`push` stage, not strict, over
 `<remote>..<local>` for each ref, or over `remote_bookmarks()..<local>` for a
 new branch. With no `jj-vet.toml`, it exits 0 at once.
 
