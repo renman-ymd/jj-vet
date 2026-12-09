@@ -226,16 +226,38 @@ What completes, here and in the Nushell module:
 ## `jj-vet doctor`
 
 ```text
-jj-vet doctor [--vcs jj|git]
+jj-vet doctor [--strict] [--vcs jj|git]
 ```
 
 Reports the jj and Nushell versions, which version control system drives the
 repository, the checks of each stage, the formatters and bootstrap, whether
 jj's rendered configuration is in sync, the toolchain, and which programs named
-in `requires` are missing. Under jj it adds whether the aliases are installed
-and whether the repository is colocated; under git, the hooks' state and how
-many `refs/jj/keep/` refs jj has left. It lists what remains from jj-ci, the
-tool's former name. It exits 1 only when the policy cannot be read.
+in `requires` are missing. Under jj it adds the aliases and whether the
+repository is colocated; under git, the hooks' state and how many
+`refs/jj/keep/` refs jj has left. It lists what remains from jj-ci, the tool's
+former name. Without `--strict`, it exits 1 only when the policy cannot be
+read.
+
+| Flag | Meaning |
+| --- | --- |
+| `--strict` | Exit 1 on any problem the report shows, and name each one. |
+
+The problems `--strict` fails on:
+
+- a policy that cannot be read;
+- under jj, a `vet` or `push` alias that is missing, or that names a program or
+  a path that cannot be found;
+- under git, a hook that is missing, that something else wrote, or whose paths
+  have moved;
+- jj's configuration for the repository declaring tables jj-vet writes, which
+  every run would refuse;
+- a program named in `requires` missing from the toolchain;
+- anything left by jj-ci;
+- running outside a jj or git repository.
+
+It does not fail on what a run copes with: a repository that is not colocated,
+no `jj-vet` on `PATH`, a devShell that falls back to `PATH`, or a rendered
+configuration that the next run writes.
 
 `doctor` writes nothing. When jj's rendered configuration is out of date, it
 says so and leaves the rewrite to the next run. In a git repository where

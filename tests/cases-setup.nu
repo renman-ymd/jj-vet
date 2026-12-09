@@ -153,6 +153,54 @@ stages = ["push", "ci"]
     }
 
     {
+      name: "doctor --strict fails until the aliases are in and the tools are here"
+      run: {|ctx|
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check) + r#'
+[checks.lint]
+command = "true"
+requires = ["jj-vet-test-no-such-tool"]
+stages = ["push"]
+'#))
+        let config = ($ctx.dir | path join "jj-config.toml")
+        cp $env.JJ_CONFIG $config
+
+        with-env { JJ_CONFIG: $config } {
+          assert-ok (jj-vet $work [doctor]) "doctor alone reports, and passes"
+          let strict = (jj-vet $work [doctor --strict])
+          assert-fails $strict "doctor --strict fails"
+          (assert-in "3 problems: alias jj vet, alias jj push, missing tools" $strict.out
+            "naming each problem by the line that reports it")
+
+          policy $work ((header) + (passing-check))
+          assert-ok (jj-vet $work [install --write]) "install --write sets the aliases"
+          assert-ok (jj-vet $work [doctor --strict]) "after which --strict has nothing to fail on"
+
+          let interpreter = (self-cmd | first)
+          let gone = (
+            ["util" "exec" "--" $interpreter "--no-config-file" "/nonexistent/mod.nu" "vet"] | to json --raw
+          )
+          jj-ok $work [config set --user aliases.vet $gone]
+          let stale = (jj-vet $work [doctor --strict])
+          assert-fails $stale "an alias naming a jj-vet that has gone fails it again"
+          (assert-in "cannot find /nonexistent/mod.nu" (doctor-field $stale.out "alias jj vet")
+            "and doctor says which path it cannot find")
+        }
+      }
+    }
+
+    {
+      name: "doctor --strict fails outside a repository"
+      run: {|ctx|
+        let dir = ($ctx.dir | path join "plain")
+        mkdir $dir
+        assert-ok (jj-vet $dir [doctor]) "doctor alone passes there"
+        let r = (jj-vet $dir [doctor --strict])
+        assert-fails $r "with --strict it fails"
+        assert-in "not inside a jj or git repository" $r.out "saying why"
+      }
+    }
+
+    {
       name: "install --write refuses a config a dotfile manager owns"
       skip: {|ctx| symlink-unsupported $ctx.dir }
       run: {|ctx|
@@ -308,6 +356,9 @@ stages = ["push", "ci"]
         assert-in ".jj-ci.toml" $doctor.out "doctor names the policy under its old name"
         assert-in ".jj/jj-ci" (slashes $doctor.out) "and the old state directory"
         assert-in "# <<< jj-ci managed <<<" $doctor.out "and which lines of the rendered block to delete"
+        let strict = (jj-vet $work [doctor --strict])
+        assert-fails $strict "doctor --strict fails on them"
+        assert-in "jj-ci's policy under its old name" $strict.out "naming each"
 
         let r = (jj-vet $work [vet])
         assert-fails $r "a run refuses the old block rather than adding a colliding one"

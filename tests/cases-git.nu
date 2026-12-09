@@ -428,6 +428,7 @@ export def git-backend-cases []: nothing -> list<record> {
         let doctor = (jj-vet $r.work [doctor])
         (assert-in "has moved" (doctor-field $doctor.out "hook pre-push")
           "doctor names the hook that points at something gone")
+        assert-fails (jj-vet $r.work [doctor --strict]) "and with --strict, fails on it"
 
         let again = (jj-vet $r.work [install])
         assert-ok $again "install runs again over its own hooks"
@@ -518,6 +519,27 @@ export def git-backend-cases []: nothing -> list<record> {
         assert-ok $push "a push from the worktree runs the gate"
         (assert-eq (recorded $log) ["feat: made in the worktree"]
           "over the worktree's own commit")
+      }
+    }
+
+    {
+      name: "doctor --strict fails until both hooks are jj-vet's own"
+      run: {|ctx|
+        let work = (git-repo ($ctx.dir | path join "repo"))
+        policy $work ((header) + (passing-check))
+        git-commit $work "feat: policy"
+
+        let missing = (jj-vet $work [doctor --strict])
+        assert-fails $missing "with no hooks, doctor --strict fails"
+        assert-in "2 problems: hook pre-push, hook commit-msg" $missing.out "naming both"
+
+        assert-ok (jj-vet $work [install]) "install writes them"
+        assert-ok (jj-vet $work [doctor --strict]) "after which it passes"
+
+        "#!/bin/sh\nexit 0\n" | save --force --raw (hook-path $work "commit-msg")
+        let foreign = (jj-vet $work [doctor --strict])
+        assert-fails $foreign "a hook something else wrote fails it again"
+        assert-in "1 problem: hook commit-msg" $foreign.out "naming that hook"
       }
     }
 

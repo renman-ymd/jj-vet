@@ -145,6 +145,7 @@ def template []: nothing -> string {
 
   # Report what jj-vet can and cannot do in this repository
   export extern "jj-vet doctor" [
+    --strict # fail on any problem reported, not only on a policy that cannot be read
 @VCS_FLAG@
     --help(-h) # show the flags
   ]

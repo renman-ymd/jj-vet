@@ -126,11 +126,12 @@ export def completions [
 
 # Report what jj-vet can and cannot do in this repository.
 export def doctor [
+  --strict # fail on any problem reported, not only on a policy that cannot be read
   --vcs: string@[jj git] = "" # treat the repository as jj or git, instead of detecting it
 ]: nothing -> nothing {
   require-nushell
   raise (
-    commands doctor invoke $SELF $vcs
+    commands doctor invoke $SELF $vcs $strict
   ) "This repository has a problem."
 }
 
@@ -294,9 +295,10 @@ def "main completions" [
 
 # Report what jj-vet can and cannot do in this repository.
 def "main doctor" [
+  --strict # fail on any problem reported, not only on a policy that cannot be read
   --vcs: string@[jj git] = "" # treat the repository as jj or git, instead of detecting it
 ]: nothing -> nothing {
-  try { doctor --vcs $vcs } catch { |e| fail $e }
+  try { doctor --strict=$strict --vcs $vcs } catch { |e| fail $e }
 }
 
 def "main __revision" []: nothing -> nothing {
