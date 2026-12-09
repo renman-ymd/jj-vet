@@ -20,7 +20,7 @@ Intel macOS after 26.05, so the flake does not offer it.
 | `homeModules.default` | the home-manager module, below |
 | `lib.checks`, `lib.source` | the flake export, below |
 | `devShells.<system>.ci` | the toolchain of jj-vet's own policy |
-| `checks.<system>` | the package, the regression suite in five groups (`tests-git`, `tests-jj`, `tests-both`, `tests-policy`, `tests-setup`), and jj-vet's own `ci` stage as `vet-<check>` |
+| `checks.<system>` | the package, its `shellHook` run in a git and a jj repository (`shell-hook`), the regression suite in five groups (`tests-git`, `tests-jj`, `tests-both`, `tests-policy`, `tests-setup`), and jj-vet's own `ci` stage as `vet-<check>` |
 
 ## The package
 
@@ -38,6 +38,21 @@ pkgs.jj-vet.override { jujutsu = pkgs.jujutsu; }
 
 The version is the release in `lib/version.nu` followed by the date of the
 flake's last change, as in `2.1.0-unstable-2026-12-02`.
+
+### `shellHook`
+
+`pkgs.jj-vet.shellHook`, or `packages.<system>.default.shellHook`, is a string
+for a devShell's `shellHook`:
+
+```sh
+/nix/store/…-jj-vet-…/bin/jj-vet install --write --repo --quiet || true
+```
+
+In a jj repository it sets the `vet` and `push` aliases for that repository; in
+a git repository it writes the hooks. Each names this package by store path,
+and each start of the shell writes them again if that path has changed. It
+prints nothing unless something fails, and a failure does not stop the shell
+from starting. See [Use Nix for tools and flake checks](../how-to/nix.md#wire-jj-vet-into-a-devshell).
 
 ## The home-manager module
 

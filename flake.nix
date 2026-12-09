@@ -65,6 +65,9 @@
         system:
         {
           package = self.packages.${system}.default;
+          shell-hook = nixpkgs.legacyPackages.${system}.callPackage ./nix/shell-hook.nix {
+            jj-vet = self.packages.${system}.default;
+          };
         }
         // lib.genAttrs' [ "git" "jj" "both" "policy" "setup" ] (
           group:

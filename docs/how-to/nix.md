@@ -5,7 +5,8 @@ weight: 5
 
 Nix is never required by jj-vet. Where you have it, it can do two things for a
 policy: provide the programs its checks run, and run its checks as flake
-checks.
+checks. A project's devShell can also set jj-vet up for everyone who enters
+it.
 
 ## Run the checks in a devShell
 
@@ -115,3 +116,39 @@ a Nix configured with `allow-import-from-derivation = false` cannot use
 records why.
 
 The [Nix reference](../reference/nix.md#libchecks) lists every argument.
+
+## Wire jj-vet into a devShell
+
+The package carries a `shellHook` that sets jj-vet up each time the shell
+starts: in a jj repository it sets the `jj vet` and `jj push` aliases for that
+repository alone, and in a git repository it writes the hooks. With jj-vet's
+overlay applied:
+
+```nix
+devShells.default = pkgs.mkShellNoCC {
+  packages = [ pkgs.jj-vet ];
+  shellHook = pkgs.jj-vet.shellHook;
+};
+```
+
+Without the overlay, use `jj-vet.packages.${system}.default` in both places.
+
+The aliases and hooks name the devShell's jj-vet by store path, and each start
+of the shell writes them again when that path has changed, so they follow the
+jj-vet the flake pins. After a garbage collection, until the shell starts
+again, a hook falls back to the `jj-vet` on `PATH`; an alias does not. The
+`shellHook` prints nothing unless something fails, such as a git hook another
+tool wrote, and the shell starts either way.
+
+The package puts `jj-vet` on the shell's `PATH` and nothing else. jj-vet runs
+its own jj, git and Nushell, by store path, so the hooks need nothing more. The
+`jj vet` and `jj push` aliases need one thing more: a `jj` to type them to. Add
+`pkgs.jujutsu` to `packages` if the shell should provide it. Completions are
+not part of this either, since Nushell reads them from its own configuration:
+[Install jj-vet](install.md#with-nix) shows how to load the module there.
+
+The overlay builds jj-vet against the jj and Nushell of the nixpkgs it is
+applied to, and refuses any older than jj-vet supports. To see which it runs,
+use `jj-vet doctor`: a `jj` on the shell's `PATH` may be another one.
+`jj-vet doctor --strict` exits 1 on any problem it reports, for a check or a CI
+step to run.

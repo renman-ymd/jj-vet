@@ -29,7 +29,7 @@ let
   jj = lib.getExe' jujutsu "jj";
   gitExe = lib.getExe' git "git";
 in
-stdenvNoCC.mkDerivation {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "jj-vet";
   inherit version;
 
@@ -84,6 +84,13 @@ stdenvNoCC.mkDerivation {
     runHook postInstall
   '';
 
+  # A devShell's `shellHook`. Every time the shell starts, it points the jj
+  # aliases of the repository, or its git hooks, at this jj-vet. A failure is
+  # printed, and the shell starts all the same.
+  passthru.shellHook = ''
+    ${lib.getExe finalAttrs.finalPackage} install --write --repo --quiet || true
+  '';
+
   meta = {
     description = "Pre-push gate and on-demand CI runner for jj and git repositories";
     homepage = "https://github.com/renman-ymd/jj-vet";
@@ -91,4 +98,4 @@ stdenvNoCC.mkDerivation {
     mainProgram = "jj-vet";
     platforms = lib.platforms.linux ++ [ "aarch64-darwin" ];
   };
-}
+})
