@@ -46,6 +46,17 @@ block, or let jj-vet's home-manager module set the aliases with
 `programs.jj-vet.jujutsu.enable`, which is on by default when
 `programs.jujutsu.enable` is. See [Install jj-vet](install.md#with-home-manager).
 
+To set them for one repository alone, run this from inside it:
+
+```text
+jj-vet install --write --repo
+```
+
+It runs `jj config set --repo` for both aliases, which works even when a
+dotfile manager owns your user configuration. jj then uses them in that
+repository only, ahead of any aliases of the same name in your user
+configuration.
+
 If a `jj-vet` command is on your `PATH`, as it is with the Nix package, add
 `--on-path` to make the aliases run `jj-vet` instead of naming both paths.
 Without it, rerun `jj-vet install` whenever the path of `nu` or of jj-vet

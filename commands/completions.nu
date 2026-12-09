@@ -139,6 +139,7 @@ def template []: nothing -> string {
     --format: string@[toml nix both] # print the aliases as toml, nix or both; jj only (default: both)
     --on-path # make the aliases or the hooks run jj-vet from PATH
     --write # set the aliases with jj config set --user instead of printing them; jj only
+    --repo # with --write, set them for this repository alone, with jj config set --repo; jj only
 @VCS_FLAG@
     --help(-h) # show the flags
   ]

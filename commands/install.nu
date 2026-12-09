@@ -18,6 +18,7 @@ export def invoke [
   format: string # toml | nix | both
   on_path: bool # emit the bare name instead of an absolute path
   write: bool
+  repo: bool # write into this repository's jj config rather than the user's
   backend: string
 ]: nothing -> int {
   if $format not-in ["toml" "nix" "both"] {
@@ -37,8 +38,15 @@ export def invoke [
   # a shebang and a symlink or an executable bit, which Windows has none of.
   let cmd = (if $on_path { ["jj-vet"] } else { $self_cmd })
 
+  if $repo and not $write {
+    error make --unspanned {
+      msg: "--repo says where --write sets the aliases, and nothing is being written."
+      code: "jj-vet::args::invalid"
+      help: "Run `jj-vet install --write --repo`."
+    }
+  }
   if $write {
-    return (write-user-config $cmd)
+    return (write-config $cmd (if $repo { "repo" } else { "user" }))
   }
 
   if $format in ["toml" "both"] { print (toml-block $cmd) }
@@ -268,18 +276,33 @@ def nix-list [values: list<string>]: nothing -> string {
   $"[ ($items | str join ' ') ]"
 }
 
-def write-user-config [cmd: list<string>]: nothing -> int {
-  let target = (^$JJ config path --user | str trim)
-  if ($target | path type) == "symlink" {
+# jj loads a repository's own aliases only when it finds that repository from
+# the directory it runs in, not through -R.
+def write-config [cmd: list<string>, scope: string]: nothing -> int {
+  let found = (^$JJ config path $"--($scope)" | complete)
+  if $found.exit_code != 0 {
+    error make --unspanned {
+      msg: $"jj found no ($scope) configuration to write the aliases into."
+      code: (if $scope == "repo" { "jj-vet::repo::not_found" } else { "jj-vet::jj::failed" })
+      help: (if $scope == "repo" {
+        "--repo writes into the jj repository you are in. Run this from inside one."
+      } else {
+        $"jj said: ($found.stderr | str trim)"
+      })
+    }
+  }
+  let target = ($found.stdout | str trim)
+  if $scope == "user" and ($target | path type) == "symlink" {
     error make --unspanned {
       msg: $"($target) is a symlink, so a dotfile manager most likely writes it, and would undo this."
       code: "jj-vet::io::conflict"
-      help: "Run `jj-vet install --format nix`, or --format toml, and put the result in that configuration instead."
+      help: ("Run `jj-vet install --format nix`, or --format toml, and put the result in that configuration "
+        + "instead, or set the aliases for one repository with --write --repo.")
     }
   }
   for sub in ["vet" "push"] {
     let definition = (alias-argv $cmd $sub | to json --raw)
-    let r = (^$JJ config set --user $"aliases.($sub)" $definition | complete)
+    let r = (^$JJ config set $"--($scope)" $"aliases.($sub)" $definition | complete)
     if $r.exit_code != 0 {
       error make --unspanned {
         msg: $"Could not set the ($sub) alias in ($target)."
@@ -289,6 +312,10 @@ def write-user-config [cmd: list<string>]: nothing -> int {
     }
   }
   print $"(ansi green)✓(ansi reset) aliases vet and push written to ($target)"
-  info "jj push now gates every repository that has a jj-vet.toml"
+  info (if $scope == "user" {
+    "jj push now gates every repository that has a jj-vet.toml"
+  } else {
+    "jj push now gates this repository"
+  })
   0
 }

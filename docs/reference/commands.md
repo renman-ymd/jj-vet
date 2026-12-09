@@ -180,7 +180,7 @@ an existing one unless `--force` is given.
 ## `jj-vet install`
 
 ```text
-jj-vet install [--write] [--on-path] [--format toml|nix|both] [--vcs jj|git]
+jj-vet install [--write [--repo]] [--on-path] [--format toml|nix|both] [--vcs jj|git]
 ```
 
 In a jj repository, or outside any repository, prints the two jj aliases, as
@@ -189,9 +189,15 @@ is written unless `--write` is given, which sets them with
 `jj config set --user`. `--write` refuses when the user configuration file is a
 symlink, as it is when a dotfile manager generates it.
 
+With `--repo` as well, `--write` sets them with `jj config set --repo`, for the
+repository you are in alone, whether or not the user configuration is a
+symlink. jj loads them only when it finds that repository from the directory
+it runs in, not through `-R`.
+
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--write` | | Write the aliases into the user configuration. |
+| `--repo` | | With `--write`, write them into this repository's configuration instead. Refused without `--write`, and outside a jj repository. |
 | `--on-path` | | Make the aliases, or the hooks, run `jj-vet` from `PATH`, not `nu` and `mod.nu` by absolute path. |
 | `--format` | `both` | `toml`, `nix` or `both`. Any other value is refused. |
 
@@ -200,7 +206,7 @@ into the directory `git rev-parse --git-path hooks` names, which honours
 `core.hooksPath`. A hook jj-vet wrote is replaced. If either hook exists and
 jj-vet did not write it, neither is written, and the script jj-vet would have
 written is printed for you to merge by hand. On Windows, `nu` must be on
-`PATH`, or `install` refuses. `--write` and `--format` are ignored.
+`PATH`, or `install` refuses. `--write`, `--repo` and `--format` are ignored.
 
 A hook names `nu` and `mod.nu` by absolute path, and falls back to the `nu`
 and then the `jj-vet` on `PATH` when those have moved. With `--on-path`, it
@@ -302,6 +308,7 @@ lines and anything below a scissors line. A skip is never a failure here.
 | `.jj/run/` | the copies `jj run` makes |
 | the file `jj config path --repo` names | the rendered block of filesets and formatters |
 | `~/.config/jj/config.toml` | the aliases, with `install --write` only |
+| the file `jj config path --repo` names | the aliases, with `install --write --repo` only |
 | `.git/jj-vet/` | in a git repository: jj-vet's own jj repository (`shadow/`) and its state |
 | `.git/hooks/pre-push`, `.git/hooks/commit-msg` | in a git repository, with `install` |
 | `refs/jj/keep/*` | in a git repository: refs jj creates for the commits it imports |

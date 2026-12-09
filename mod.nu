@@ -106,11 +106,12 @@ export def install [
   --format: string@[toml nix both] = "both" # print the aliases as toml, nix or both; jj only
   --on-path # make the aliases or the hooks run jj-vet from PATH
   --write # set the aliases with jj config set --user instead of printing them; jj only
+  --repo # with --write, set them for this repository alone, with jj config set --repo; jj only
   --vcs: string@[jj git] = "" # treat the repository as jj or git, instead of detecting it
 ]: nothing -> nothing {
   require-nushell
   raise (
-    commands install invoke (self-cmd) $format $on_path $write $vcs
+    commands install invoke (self-cmd) $format $on_path $write $repo $vcs
   ) "Not installed."
 }
 
@@ -269,9 +270,12 @@ def "main install" [
   --format: string@[toml nix both] = "both" # print the aliases as toml, nix or both; jj only
   --on-path # make the aliases or the hooks run jj-vet from PATH
   --write # set the aliases with jj config set --user instead of printing them; jj only
+  --repo # with --write, set them for this repository alone, with jj config set --repo; jj only
   --vcs: string@[jj git] = "" # treat the repository as jj or git, instead of detecting it
 ]: nothing -> nothing {
-  try { install --format $format --on-path=$on_path --write=$write --vcs $vcs } catch { |e| fail $e }
+  try {
+    install --format $format --on-path=$on_path --write=$write --repo=$repo --vcs $vcs
+  } catch { |e| fail $e }
 }
 
 # Run as git's pre-push hook: the push stage over the refs git is about to send.

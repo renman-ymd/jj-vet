@@ -153,6 +153,38 @@ stages = ["push", "ci"]
     }
 
     {
+      name: "install --write --repo sets the aliases for one repository"
+      run: {|ctx|
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check)))
+        let other = (jj-repo ($ctx.dir | path join "other"))
+        let config = ($ctx.dir | path join "jj-config.toml")
+        cp $env.JJ_CONFIG $config
+
+        with-env { JJ_CONFIG: $config } {
+          let r = (jj-vet $work [install --write --repo])
+          assert-ok $r "install --write --repo passes"
+          assert-in "gates this repository" $r.out "saying where the aliases apply"
+          assert-not-in "aliases" (open --raw $config) "and the user configuration is untouched"
+
+          let ran = (jj-run $work [vet])
+          assert-ok $ran "`jj vet` runs the stage in that repository"
+          assert ((verdict-of $ran.out "fine") != "") "through the alias"
+          assert-fails (jj-run $other [vet]) "while another repository has no such alias"
+        }
+
+        let bare = (jj-vet $work [install --repo])
+        assert-fails $bare "--repo without --write is refused"
+        assert-in "install --write --repo" ($bare.out | unwrapped) "naming the command meant"
+
+        let plain = ($ctx.dir | path join "plain")
+        mkdir $plain
+        let outside = (jj-vet $plain [install --write --repo])
+        assert-fails $outside "outside a repository, --write --repo refuses"
+        assert-in "Run this from inside one" ($outside.out | unwrapped) "saying where to run it"
+      }
+    }
+
+    {
       name: "doctor --strict fails until the aliases are in and the tools are here"
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check) + r#'
@@ -215,6 +247,8 @@ stages = ["push"]
           assert-fails $r "install --write refuses"
           assert-in "is a symlink" ($r.out | unwrapped) "saying the file is generated"
           assert-in "install --format nix" ($r.out | unwrapped) "and what to do instead"
+          (assert-ok (jj-vet $work [install --write --repo])
+            "while --write --repo writes into the repository's configuration, which is no link")
         }
         assert-not-in "aliases" (open --raw $real) "nothing was written through the link"
       }
