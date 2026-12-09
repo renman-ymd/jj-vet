@@ -107,11 +107,12 @@ export def install [
   --on-path # make the aliases or the hooks run jj-vet from PATH
   --write # set the aliases with jj config set --user instead of printing them; jj only
   --repo # with --write, set them for this repository alone, with jj config set --repo; jj only
+  --quiet # say nothing when it succeeds, whether or not it had anything to write
   --vcs: string@[jj git] = "" # treat the repository as jj or git, instead of detecting it
 ]: nothing -> nothing {
   require-nushell
   raise (
-    commands install invoke (self-cmd) $format $on_path $write $repo $vcs
+    commands install invoke (self-cmd) $format $on_path $write $repo $quiet $vcs
   ) "Not installed."
 }
 
@@ -271,10 +272,12 @@ def "main install" [
   --on-path # make the aliases or the hooks run jj-vet from PATH
   --write # set the aliases with jj config set --user instead of printing them; jj only
   --repo # with --write, set them for this repository alone, with jj config set --repo; jj only
+  --quiet # say nothing when it succeeds, whether or not it had anything to write
   --vcs: string@[jj git] = "" # treat the repository as jj or git, instead of detecting it
 ]: nothing -> nothing {
   try {
-    install --format $format --on-path=$on_path --write=$write --repo=$repo --vcs $vcs
+    (install --format $format --on-path=$on_path --write=$write --repo=$repo --quiet=$quiet
+      --vcs $vcs)
   } catch { |e| fail $e }
 }
 

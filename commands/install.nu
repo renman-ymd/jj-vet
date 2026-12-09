@@ -19,6 +19,7 @@ export def invoke [
   on_path: bool # emit the bare name instead of an absolute path
   write: bool
   repo: bool # write into this repository's jj config rather than the user's
+  quiet: bool # say nothing on success
   backend: string
 ]: nothing -> int {
   if $format not-in ["toml" "nix" "both"] {
@@ -32,7 +33,7 @@ export def invoke [
   # Outside a repository there is nothing to detect and nothing to install
   # into, but the aliases are still worth printing.
   let which = (try { vcs backend $backend } catch { "jj" })
-  if $which == "git" { return (hooks $self_cmd $on_path) }
+  if $which == "git" { return (hooks $self_cmd $on_path $quiet) }
 
   # The nu and the mod.nu by absolute path, not a `jj-vet` on PATH: that needs
   # a shebang and a symlink or an executable bit, which Windows has none of.
@@ -46,7 +47,7 @@ export def invoke [
     }
   }
   if $write {
-    return (write-config $cmd (if $repo { "repo" } else { "user" }))
+    return (write-config $cmd (if $repo { "repo" } else { "user" }) $quiet)
   }
 
   if $format in ["toml" "both"] { print (toml-block $cmd) }
@@ -55,7 +56,7 @@ export def invoke [
   0
 }
 
-def hooks [self_cmd: list<string>, on_path: bool]: nothing -> int {
+def hooks [self_cmd: list<string>, on_path: bool, quiet: bool]: nothing -> int {
   if $on_path and (hook-style) == "nu" {
     error make --unspanned {
       msg: "A hook written for Nushell cannot run jj-vet from PATH."
@@ -74,7 +75,7 @@ def hooks [self_cmd: list<string>, on_path: bool]: nothing -> int {
     }
   }
 
-  let repo = (vcs detect "git")
+  let repo = (vcs locate "git")
   let dir = (git hooks-dir $repo.root $repo.git_dir)
   mkdir $dir
 
@@ -84,20 +85,34 @@ def hooks [self_cmd: list<string>, on_path: bool]: nothing -> int {
     | where { |h| ($h.path | path exists) and not (ours $h.path) }
   )
   if ($blocked | is-not-empty) {
-    err ($"($dir) already has a ($blocked | get name | str join ' and ') hook that jj-vet did not write."
+    let names = ($blocked | get name | str join ' and ')
+    if $quiet {
+      err $"($dir) already has a ($names) hook that jj-vet did not write; `jj-vet install` prints what to add to it."
+      return 1
+    }
+    err ($"($dir) already has a ($names) hook that jj-vet did not write."
       + "\nAdd these lines to it yourself, or move it aside and run this again:")
     for h in $blocked { print ""; print (body $h.name $self_cmd $on_path) }
     return 1
   }
 
   let existed = ($HOOKS | all { |name| ($dir | path join $name) | path exists })
+  let changed = (
+    $HOOKS
+    | each { |name| { dest: ($dir | path join $name), body: (body $name $self_cmd $on_path) } }
+    | where { |h| not ($h.dest | path exists) or (open --raw $h.dest) != $h.body }
+  )
 
-  for name in $HOOKS {
-    let dest = ($dir | path join $name)
-    (body $name $self_cmd $on_path) | save --force --raw $dest
-    if $nu.os-info.name != "windows" { ^chmod +x $dest }
+  for h in $changed {
+    $h.body | save --force --raw $h.dest
+    if $nu.os-info.name != "windows" { ^chmod +x $h.dest }
   }
 
+  if $quiet { return 0 }
+  if ($changed | is-empty) {
+    print $"(ansi green)✓(ansi reset) ($HOOKS | str join ' and ') in ($dir) are up to date"
+    return 0
+  }
   let verb = (if $existed { "refreshed" } else { "wrote" })
   print $"(ansi green)✓(ansi reset) ($verb) ($HOOKS | str join ' and ') in ($dir)"
   if $existed {
@@ -278,7 +293,7 @@ def nix-list [values: list<string>]: nothing -> string {
 
 # jj loads a repository's own aliases only when it finds that repository from
 # the directory it runs in, not through -R.
-def write-config [cmd: list<string>, scope: string]: nothing -> int {
+def write-config [cmd: list<string>, scope: string, quiet: bool]: nothing -> int {
   let found = (^$JJ config path $"--($scope)" | complete)
   if $found.exit_code != 0 {
     error make --unspanned {
@@ -292,6 +307,17 @@ def write-config [cmd: list<string>, scope: string]: nothing -> int {
     }
   }
   let target = ($found.stdout | str trim)
+
+  # Checked before the symlink: a dotfile manager that already sets these
+  # aliases leaves nothing to write.
+  let changed = (
+    ["vet" "push"] | where { |sub| (alias-in $scope $sub) != (alias-argv $cmd $sub) }
+  )
+  if ($changed | is-empty) {
+    if not $quiet { print $"(ansi green)✓(ansi reset) aliases vet and push already set in ($target)" }
+    return 0
+  }
+
   if $scope == "user" and ($target | path type) == "symlink" {
     error make --unspanned {
       msg: $"($target) is a symlink, so a dotfile manager most likely writes it, and would undo this."
@@ -300,7 +326,7 @@ def write-config [cmd: list<string>, scope: string]: nothing -> int {
         + "instead, or set the aliases for one repository with --write --repo.")
     }
   }
-  for sub in ["vet" "push"] {
+  for sub in $changed {
     let definition = (alias-argv $cmd $sub | to json --raw)
     let r = (^$JJ config set $"--($scope)" $"aliases.($sub)" $definition | complete)
     if $r.exit_code != 0 {
@@ -311,11 +337,21 @@ def write-config [cmd: list<string>, scope: string]: nothing -> int {
       }
     }
   }
-  print $"(ansi green)✓(ansi reset) aliases vet and push written to ($target)"
+  if $quiet { return 0 }
+  let what = (if ($changed | length) == 1 { "alias" } else { "aliases" })
+  print $"(ansi green)✓(ansi reset) ($what) ($changed | str join ' and ') written to ($target)"
   info (if $scope == "user" {
     "jj push now gates every repository that has a jj-vet.toml"
   } else {
     "jj push now gates this repository"
   })
   0
+}
+
+# The alias as one scope of jj's configuration holds it, or null.
+def alias-in [scope: string, sub: string]: nothing -> any {
+  let r = (^$JJ config list $"--($scope)" $"aliases.($sub)" | complete)
+  let value = ($r.stdout | str trim | str replace --regex '^[^=]*=\s*' '')
+  if $r.exit_code != 0 or ($value | is-empty) { return null }
+  try { $"v = ($value)" | from toml | get v } catch { null }
 }

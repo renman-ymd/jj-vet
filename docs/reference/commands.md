@@ -180,7 +180,7 @@ an existing one unless `--force` is given.
 ## `jj-vet install`
 
 ```text
-jj-vet install [--write [--repo]] [--on-path] [--format toml|nix|both] [--vcs jj|git]
+jj-vet install [--write [--repo]] [--on-path] [--quiet] [--format toml|nix|both] [--vcs jj|git]
 ```
 
 In a jj repository, or outside any repository, prints the two jj aliases, as
@@ -199,13 +199,20 @@ it runs in, not through `-R`.
 | `--write` | | Write the aliases into the user configuration. |
 | `--repo` | | With `--write`, write them into this repository's configuration instead. Refused without `--write`, and outside a jj repository. |
 | `--on-path` | | Make the aliases, or the hooks, run `jj-vet` from `PATH`, not `nu` and `mod.nu` by absolute path. |
+| `--quiet` | | Print nothing when it succeeds. Errors are still printed. |
 | `--format` | `both` | `toml`, `nix` or `both`. Any other value is refused. |
+
+`install` writes only what differs from what is there: an alias already set to
+the same command, or a hook already as jj-vet would write it, is left alone. An
+alias needing no change is not refused for living in a symlinked file. With
+`--quiet`, this makes `install` safe to run every time a shell starts.
 
 In a git repository it writes the `pre-push` and `commit-msg` hooks instead,
 into the directory `git rev-parse --git-path hooks` names, which honours
 `core.hooksPath`. A hook jj-vet wrote is replaced. If either hook exists and
 jj-vet did not write it, neither is written, and the script jj-vet would have
-written is printed for you to merge by hand. On Windows, `nu` must be on
+written is printed for you to merge by hand; with `--quiet`, one line says so
+instead. On Windows, `nu` must be on
 `PATH`, or `install` refuses. `--write`, `--repo` and `--format` are ignored.
 
 A hook names `nu` and `mod.nu` by absolute path, and falls back to the `nu`

@@ -185,6 +185,39 @@ stages = ["push", "ci"]
     }
 
     {
+      name: "install --write writes only what differs, and --quiet says nothing"
+      skip: {|ctx| symlink-unsupported $ctx.dir }
+      run: {|ctx|
+        let work = (jj-repo ($ctx.dir | path join "repo"))
+        let real = ($ctx.dir | path join "generated.toml")
+        cp $env.JJ_CONFIG $real
+        with-env { JJ_CONFIG: $real } {
+          (assert-in "aliases vet and push written" (jj-vet $work [install --write]).out
+            "the first run writes both aliases")
+        }
+
+        # What a dotfile manager that already sets the same aliases leaves.
+        let link = ($ctx.dir | path join "jj-config.toml")
+        make-symlink $link $real
+        with-env { JJ_CONFIG: $link } {
+          let again = (jj-vet $work [install --write])
+          assert-ok $again "a second run passes, through a symlink it would not write through"
+          assert-in "already set" $again.out "having found nothing to write"
+
+          let quiet = (jj-vet $work [install --write --quiet])
+          assert-ok $quiet "--quiet passes too"
+          assert-eq ($quiet.out | str trim) "" "printing nothing"
+
+          let scoped = (jj-vet $work [install --write --repo --quiet])
+          assert-ok $scoped "--repo --quiet writes the repository's aliases"
+          assert-eq ($scoped.out | str trim) "" "saying nothing either"
+          (assert-in "already set" (jj-vet $work [install --write --repo]).out
+            "and the next run finds them set")
+        }
+      }
+    }
+
+    {
       name: "doctor --strict fails until the aliases are in and the tools are here"
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (passing-check) + r#'

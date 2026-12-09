@@ -140,6 +140,7 @@ def template []: nothing -> string {
     --on-path # make the aliases or the hooks run jj-vet from PATH
     --write # set the aliases with jj config set --user instead of printing them; jj only
     --repo # with --write, set them for this repository alone, with jj config set --repo; jj only
+    --quiet # say nothing when it succeeds, whether or not it had anything to write
 @VCS_FLAG@
     --help(-h) # show the flags
   ]

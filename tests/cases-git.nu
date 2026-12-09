@@ -240,6 +240,7 @@ export def git-backend-cases []: nothing -> list<record> {
         let seen = ($ctx.dir | path join "tree.log")
         let r = (gated $ctx ((header) + (tree-check $seen) + (inputs-check)))
         git-commit $r.work "feat: one" { "a.txt": "one\n" }
+        assert-ok (jj-vet $r.work [vet --revisions "none()"]) "a run over nothing makes the shadow"
 
         let stamp = ($r.work | path join ".git" "jj-vet" "layout")
         let shape = (open --raw $stamp | str trim)
@@ -469,6 +470,32 @@ export def git-backend-cases []: nothing -> list<record> {
         let none = (run-hook $work $hook [origin $remote] --bare-path)
         assert ($none.code != 0) "with no jj-vet on PATH, the hook refuses"
         assert-in "jj-vet is not on PATH" $none.out "saying so"
+      }
+    }
+
+    {
+      name: "install rewrites only the hooks that differ, and --quiet says nothing"
+      run: {|ctx|
+        let r = (gated $ctx ((header) + (passing-check)))
+        let hook = (hook-path $r.work "pre-push")
+        assert-absent ($r.work | path join ".git" "jj-vet") "writing hooks made no shadow"
+
+        let again = (jj-vet $r.work [install])
+        assert-ok $again "a second install passes"
+        assert-in "are up to date" $again.out "finding nothing to write"
+        assert-eq ((jj-vet $r.work [install --quiet]).out | str trim) "" "and with --quiet says nothing"
+
+        stale-interpreter $hook
+        let repaired = (jj-vet $r.work [install --quiet])
+        assert-ok $repaired "--quiet still repairs a hook whose paths have moved"
+        assert-eq ($repaired.out | str trim) "" "silently"
+        assert-not-in "/nonexistent" (open --raw $hook) "leaving nothing of the moved path"
+
+        "#!/bin/sh\nexit 0\n" | save --force --raw (hook-path $r.work "commit-msg")
+        let blocked = (jj-vet $r.work [install --quiet])
+        assert-fails $blocked "a hook something else wrote still stops it"
+        assert-in "did not write" ($blocked.out | unwrapped) "saying so"
+        assert-not-in "exec" $blocked.out "without the scripts it prints otherwise"
       }
     }
 
