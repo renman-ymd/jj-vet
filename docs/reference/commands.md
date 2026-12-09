@@ -51,6 +51,16 @@ and the time taken or the reason. Lines come in this order: checks skipped by
 that ran. A failing check's output is printed after its line; `--verbose`
 streams every check's output as it runs.
 
+## `jj-vet`
+
+```text
+jj-vet [--version]
+```
+
+Alone, it prints an overview of the commands. With `--version`, it prints its
+name and the release in `lib/version.nu`, for example `jj-vet 2.3.0`. A Nix
+build prints the release alone, without the date its package version adds.
+
 ## `jj-vet vet`
 
 Run a stage over a set of revisions. Spelled `jj vet` in a jj repository with
@@ -247,7 +257,8 @@ What completes, here and in the Nushell module:
 jj-vet doctor [--strict] [--vcs jj|git]
 ```
 
-Reports the jj and Nushell versions, which version control system drives the
+Reports jj-vet's release and the `mod.nu` it runs from, the jj and Nushell
+versions, which version control system drives the
 repository, the checks of each stage, the formatters and bootstrap, whether
 jj's rendered configuration is in sync, the toolchain, and which programs named
 in `requires` are missing. Under jj it adds the aliases and whether the

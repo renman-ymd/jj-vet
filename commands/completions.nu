@@ -96,6 +96,7 @@ def template []: nothing -> string {
   # Print an overview of jj-vet's commands
   export extern "jj-vet" [
     --help(-h) # show the overview
+    --version # print jj-vet's name and release instead
   ]
 
   # Run a stage of this repository's checks over a set of revisions

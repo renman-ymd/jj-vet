@@ -8,7 +8,7 @@ const SELF = (path self | path expand)
 use $"($ROOT)/commands"
 use $"($ROOT)/lib/log.nu" [err]
 use $"($ROOT)/lib/runner.nu"
-use $"($ROOT)/lib/version.nu" [require-nushell require-jj]
+use $"($ROOT)/lib/version.nu" [require-nushell require-jj VERSION]
 use $"($ROOT)/lib/complete.nu" *
 
 def self-cmd []: nothing -> list<string> {
@@ -167,7 +167,13 @@ export def "hook commit-msg" [
 
 
 # Print an overview of jj-vet's commands.
-export def main []: nothing -> nothing {
+export def main [
+  --version # print jj-vet's name and release instead
+]: nothing -> nothing {
+  if $version {
+    print $"jj-vet ($VERSION)"
+    return
+  }
   print $"jj-vet — local checks for jj and git repositories
 
 In a jj repository, through the aliases `jj-vet install` prints:

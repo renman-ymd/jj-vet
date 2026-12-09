@@ -135,8 +135,9 @@ In any repository:
 jj-vet doctor
 ```
 
-It prints the jj and Nushell versions it found, which version control system
-drives the repository, and what it makes of the policy, if there is one.
+It prints its own release, the jj and Nushell versions it found, which version
+control system drives the repository, and what it makes of the policy, if
+there is one. `jj-vet --version` prints the release alone.
 
 ## Next
 

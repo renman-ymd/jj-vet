@@ -266,6 +266,19 @@ stages = ["push"]
     }
 
     {
+      name: "--version prints jj-vet's release, and doctor names it too"
+      run: {|ctx|
+        let dir = ($ctx.dir | path join "plain")
+        mkdir $dir
+        let r = (jj-vet $dir [--version])
+        assert-ok $r "--version passes outside any repository"
+        assert-eq ($r.out | str trim) $"jj-vet (release)" "printing the name and the release alone"
+        (assert-in $"jj-vet (release) at " (doctor-field (jj-vet $dir [doctor]).out "jj-vet")
+          "and doctor's jj-vet line gives the same release")
+      }
+    }
+
+    {
       name: "install --write refuses a config a dotfile manager owns"
       skip: {|ctx| symlink-unsupported $ctx.dir }
       run: {|ctx|
@@ -487,9 +500,18 @@ stages = ["push"]
         let r = (^$nu.current-exe --no-config-file -c $"use r#'($module)'#; jj-vet checks --json" | complete)
         assert-eq $r.exit_code 0 "`use` of the packaged directory loads"
         assert-eq ($r.stdout | from json | get check) ["fine"] "and its commands carry the jj-vet prefix"
+        let v = (^$nu.current-exe --no-config-file -c $"use r#'($module)'#; jj-vet --version" | complete)
+        assert-eq ($v.stdout | str trim) $"jj-vet (release)" "`jj-vet --version` answers from it too"
       }
     }
   ]
+}
+
+# The release in the lib/version.nu of the jj-vet under test.
+def release []: nothing -> string {
+  open --raw ((entry | path dirname) | path join "lib" "version.nu")
+  | parse --regex 'export const VERSION = "(?<v>[^"]+)"'
+  | get 0.v
 }
 
 def listed [work: string, stage: string]: nothing -> list<string> {

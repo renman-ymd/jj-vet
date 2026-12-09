@@ -8,6 +8,7 @@ use $"($LIB)/render.nu"
 use $"($LIB)/legacy.nu"
 use $"($LIB)/toolchain.nu"
 use $"($LIB)/tools.nu" [JJ]
+use $"($LIB)/version.nu" [VERSION]
 
 const HOOKS = ["pre-push" "commit-msg"]
 
@@ -19,7 +20,7 @@ export def invoke [
   title "environment"
   line "jj" (jj version)
   line "nushell" $"nu (version | get version) at ($nu.current-exe)"
-  line "jj-vet" $entry
+  line "jj-vet" $"jj-vet ($VERSION) at ($entry)"
   line "on PATH" (if (which jj-vet | is-not-empty) { "yes" } else { "no — aliases and hooks name nu and mod.nu instead" })
 
   let repo = (try { vcs locate $backend } catch { null })
