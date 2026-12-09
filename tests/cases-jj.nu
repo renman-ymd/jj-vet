@@ -274,6 +274,27 @@ stages = ["ci"]
     }
 
     {
+      name: "doctor reports the repo config without writing it"
+      run: {|ctx|
+        let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (upper-formatter) + (passing-check)))
+
+        (assert-eq (doctor-field (jj-vet $work [doctor]).out "repo config")
+          "not written yet — the next run writes it"
+          "before any run, doctor says the policy has not been rendered")
+        assert-not-in "fileset-aliases" (jj-ok $work [config list --repo]) "and leaves it unrendered"
+
+        assert-ok (jj-vet $work [vet --stage ci]) "a run renders it"
+        policy $work ((header) + (upper-formatter | str replace "TXT" "TEXT" --all) + (passing-check))
+        (assert-eq (doctor-field (jj-vet $work [doctor]).out "repo config")
+          "out of date — the next run rewrites it"
+          "once the policy changes, doctor says the rendering is behind")
+        let kept = (jj-ok $work [config list --repo])
+        assert-in "fileset-aliases.TXT" $kept "and leaves the old rendering"
+        assert-not-in "fileset-aliases.TEXT" $kept "for the next run to replace"
+      }
+    }
+
+    {
       name: "a repo config with fix.tools of its own is left alone"
       run: {|ctx|
         let work = (jj-policy-repo ($ctx.dir | path join "repo") ((header) + (upper-formatter) + (passing-check)))

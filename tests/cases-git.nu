@@ -520,6 +520,31 @@ export def git-backend-cases []: nothing -> list<record> {
           "over the worktree's own commit")
       }
     }
+
+    {
+      name: "doctor makes nothing in a git repository"
+      run: {|ctx|
+        let work = (git-repo ($ctx.dir | path join "repo"))
+        policy $work ((header) + (passing-check))
+        git-commit $work "feat: policy"
+
+        let first = (jj-vet $work [doctor])
+        assert-ok $first "doctor runs before jj-vet has run here"
+        (assert-in "not made yet" (doctor-field $first.out "jj repository")
+          "it says jj-vet's own repository is still to be made")
+        (assert-eq (doctor-field $first.out "repo config") "not written yet — the first run writes it"
+          "and the policy still to be rendered")
+        assert-absent ($work | path join ".git" "jj-vet") "it makes neither"
+        assert-eq (git-ok $work [for-each-ref refs/jj]) "" "and leaves no ref of jj's in the repository"
+
+        assert-ok (jj-vet $work [vet]) "a run makes them"
+        let after = (jj-vet $work [doctor])
+        (assert-eq (slashes (doctor-field $after.out "jj repository"))
+          (slashes ($work | path join ".git" "jj-vet" "shadow"))
+          "after which doctor names that repository")
+        assert-eq (doctor-field $after.out "repo config") "in sync" "and finds the policy rendered"
+      }
+    }
   ]
 }
 

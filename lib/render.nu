@@ -35,37 +35,16 @@ export def block [cfg: record]: nothing -> string {
 }
 
 export def ensure [cfg: record]: nothing -> bool {
-  let wanted = (block $cfg)
-  let dest = (jj repo-config-path)
-  let current = (if ($dest | path exists) { open --raw $dest } else { "" })
-  if ($current | str contains $legacy.BLOCK_BEGIN) {
-    error make --unspanned (legacy block-error $dest)
-  }
-
-  let existing = (extract $current)
-  if $existing == $wanted { return false }
-
-  # A table header outside our block would collide with the keys we write.
-  let outside = (strip $current)
-  let colliding = '^\s*\[\s*(fix\.tools|fileset-aliases)'
-  if ($outside =~ $"\(?m)($colliding)") {
-    error make --unspanned {
-      msg: "jj's configuration for this repository declares tables that jj-vet writes."
-      code: "jj-vet::config::conflict"
-      help: $"Move these declarations into ($cfg.path | path basename), or delete them, then run again."
-      inner: [{
-        msg: "Declared outside the jj-vet block"
-        labels: (line-spans $current $colliding | each { |s| { text: "jj-vet writes this table", span: $s } })
-        src: { name: $dest, text: $current }
-      }]
-    }
-  }
+  let found = (inspect $cfg)
+  if $found.existing == $found.wanted { return false }
+  let dest = $found.dest
+  let outside = (strip $found.current)
 
   # The block goes first: a dotted key belongs to whatever [table] header
   # precedes it, so after someone's `[revset-aliases]` these would be read as
   # `revset-aliases.fix.tools.…` — valid TOML, silently the wrong setting.
   let body = (if ($outside | str trim | is-empty) { "" } else { "\n" + ($outside | str trim) + "\n" })
-  let next = $wanted + "\n" + $body
+  let next = $found.wanted + "\n" + $body
 
   if ($dest | path exists) { cp $dest $"($dest).jj-vet.bak" }
   mkdir ($dest | path dirname)
@@ -82,12 +61,53 @@ export def ensure [cfg: record]: nothing -> bool {
     }
   }
 
-  if $existing == null {
+  if $found.existing == null {
     info $"installed jj-vet block in ($dest)"
   } else {
     info $"refreshed jj-vet block in ($dest) \(jj-vet.toml changed)"
   }
   true
+}
+
+# What `ensure` would find, writing nothing: "in sync", "absent" or "stale".
+# It refuses whatever `ensure` would refuse.
+export def status [cfg: record]: nothing -> string {
+  let found = (inspect $cfg)
+  if $found.existing == $found.wanted {
+    "in sync"
+  } else if $found.existing == null {
+    "absent"
+  } else {
+    "stale"
+  }
+}
+
+def inspect [cfg: record]: nothing -> record {
+  let wanted = (block $cfg)
+  let dest = (jj repo-config-path)
+  let current = (if ($dest | path exists) { open --raw $dest } else { "" })
+  if ($current | str contains $legacy.BLOCK_BEGIN) {
+    error make --unspanned (legacy block-error $dest)
+  }
+
+  let existing = (extract $current)
+  if $existing == $wanted { return { dest: $dest, current: $current, existing: $existing, wanted: $wanted } }
+
+  # A table header outside our block would collide with the keys we write.
+  let colliding = '^\s*\[\s*(fix\.tools|fileset-aliases)'
+  if ((strip $current) =~ $"\(?m)($colliding)") {
+    error make --unspanned {
+      msg: "jj's configuration for this repository declares tables that jj-vet writes."
+      code: "jj-vet::config::conflict"
+      help: $"Move these declarations into ($cfg.path | path basename), or delete them, then run again."
+      inner: [{
+        msg: "Declared outside the jj-vet block"
+        labels: (line-spans $current $colliding | each { |s| { text: "jj-vet writes this table", span: $s } })
+        src: { name: $dest, text: $current }
+      }]
+    }
+  }
+  { dest: $dest, current: $current, existing: $existing, wanted: $wanted }
 }
 
 export def remove []: nothing -> bool {

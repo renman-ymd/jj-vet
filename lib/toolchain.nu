@@ -21,6 +21,7 @@ export def resolve [
   root: string # the repository root, which a relative reference starts from
   state: string # where jj-vet keeps state for this repository
   fresh: bool # ignore anything remembered
+  --read-only # remember nothing new
 ]: nothing -> record {
   if ($cfg | get -o toolchain) == null { return (on-path "") }
   if (which nix | is-empty) {
@@ -42,8 +43,10 @@ export def resolve [
       return (on-path $"nix could not build the devShell ($cfg.toolchain):\n  ($why)")
     }
     let v = ($r.stdout | from json | get variables)
-    mkdir ($saved | path dirname)
-    $v | to json --raw | save --force --raw $saved
+    if not $read_only {
+      mkdir ($saved | path dirname)
+      $v | to json --raw | save --force --raw $saved
+    }
     $v
   })
 

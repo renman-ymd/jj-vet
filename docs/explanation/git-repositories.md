@@ -10,9 +10,9 @@ page explains how, and what that costs.
 
 ## A jj repository of its own
 
-The first time jj-vet runs in a git repository, it creates a jj repository
-inside `.git`, at `.git/jj-vet/shadow`, backed by the git repository's own
-object store:
+The first time jj-vet runs checks or writes hooks in a git repository, it
+creates a jj repository inside `.git`, at `.git/jj-vet/shadow`, backed by the
+git repository's own object store:
 
 ```text
 jj git init .git/jj-vet/shadow --git-repo .git

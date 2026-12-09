@@ -34,9 +34,10 @@ export def shared-cases []: nothing -> list<record> {
         let doctor = (jj-vet $work [doctor --vcs git])
         assert-ok $doctor "doctor runs with --vcs git"
         assert-eq (doctor-field $doctor.out "driven with") "git" "it reports the git backend"
-        (assert-eq (slashes (doctor-field $doctor.out "jj repository"))
-          (slashes ($work | path join ".git" "jj-vet" "shadow"))
+        (assert-in (slashes ($work | path join ".git" "jj-vet" "shadow"))
+          (slashes (doctor-field $doctor.out "jj repository"))
           "and the shadow it keeps inside .git")
+        assert-absent ($work | path join ".git" "jj-vet") "which it leaves for a run to make"
         (assert-not-in "Warning:" $doctor.out
           "with no warning from jj about a configuration that has no aliases")
 

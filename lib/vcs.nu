@@ -13,6 +13,13 @@ export def detect [override: string = ""]: nothing -> record {
   if (choose $override) == "jj" { jj-repo } else { git-repo }
 }
 
+# The same record, for a command that only reports and so must create nothing:
+# under git, jj_root is where jj-vet's repository goes, whether or not it is
+# there yet.
+export def locate [override: string = ""]: nothing -> record {
+  if (choose $override) == "jj" { jj-repo } else { git-repo --no-create }
+}
+
 # Where jj-vet.toml lives, for the commands that only read it. Deliberately
 # stops short of preparing the git-side repository: listing a policy, or
 # writing one, should not create anything else.
@@ -119,10 +126,11 @@ def jj-repo []: nothing -> record {
   { backend: "jj", root: $root, jj_root: $root, git_dir: "" }
 }
 
-def git-repo []: nothing -> record {
+def git-repo [--no-create]: nothing -> record {
   let root = (git root)
   let git_dir = (git common-dir)
-  { backend: "git", root: $root, git_dir: $git_dir, jj_root: (git ensure-shadow $git_dir $root) }
+  let shadow = (if $no_create { git shadow-path $git_dir } else { git ensure-shadow $git_dir $root })
+  { backend: "git", root: $root, git_dir: $git_dir, jj_root: $shadow }
 }
 
 # jj-vet's own repository lives under .git, so standing inside it must not look

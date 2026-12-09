@@ -237,6 +237,12 @@ and whether the repository is colocated; under git, the hooks' state and how
 many `refs/jj/keep/` refs jj has left. It lists what remains from jj-ci, the
 tool's former name. It exits 1 only when the policy cannot be read.
 
+`doctor` writes nothing. When jj's rendered configuration is out of date, it
+says so and leaves the rewrite to the next run. In a git repository where
+nothing has run yet, it reports the jj repository jj-vet keeps inside `.git` as
+not made yet. Where the policy names a devShell that no run has read yet, it
+asks Nix for its environment and does not keep it.
+
 ## `jj-vet hook pre-push` and `jj-vet hook commit-msg`
 
 What the installed git hooks run; not meant to be typed.

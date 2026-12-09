@@ -18,7 +18,7 @@ export def invoke [entry: string, backend: string]: nothing -> int {
   line "jj-vet" $entry
   line "on PATH" (if (which jj-vet | is-not-empty) { "yes" } else { "no — aliases and hooks name nu and mod.nu instead" })
 
-  let repo = (try { vcs detect $backend } catch { null })
+  let repo = (try { vcs locate $backend } catch { null })
   if $repo == null {
     print ""
     warn "not inside a jj or git repository — run this again from one to check its policy"
@@ -39,7 +39,9 @@ export def invoke [entry: string, backend: string]: nothing -> int {
       }
     )
   } else {
-    line "jj repository" $repo.jj_root
+    line "jj repository" (
+      if (made $repo) { $repo.jj_root } else { $"($repo.jj_root) — not made yet, the first run makes it" }
+    )
     line "refs left" (refs-note $repo.root)
     for name in $HOOKS { line $"hook ($name)" (hook-state $repo $name) }
   }
@@ -89,11 +91,19 @@ def policy-report [repo: record]: nothing -> int {
     if $cfg.bootstrap == null { "none" } else { command-text $cfg.bootstrap.command }
   )
 
-  cd $repo.jj_root
-  let rendered = (try { render ensure $cfg; "in sync" } catch { |e| $e.msg })
-  line "repo config" $rendered
+  line "repo config" (
+    if not (made $repo) { "not written yet — the first run writes it" } else {
+      cd $repo.jj_root
+      match (try { render status $cfg } catch { |e| $e.msg }) {
+        "absent" => "not written yet — the next run writes it"
+        "stale" => "out of date — the next run rewrites it"
+        $other => $other
+      }
+    }
+  )
 
-  let tc = (toolchain resolve $cfg $repo.root ($repo.jj_root | path join ".jj" "jj-vet") false)
+  let state = ($repo.jj_root | path join ".jj" "jj-vet")
+  let tc = (toolchain resolve $cfg $repo.root $state false --read-only)
   line "toolchain" (
     if $tc.kind == "nix" { $"the devShell ($tc.ref)" } else if ($tc.note | is-empty) { "PATH" } else {
       $"PATH — ($tc.note)"
@@ -134,7 +144,7 @@ def command-text [command: any]: nothing -> string {
 }
 
 def leftovers [repo: record]: nothing -> nothing {
-  cd $repo.jj_root
+  if (made $repo) { cd $repo.jj_root }
   let hooks = (if $repo.backend == "git" { git hooks-dir $repo.root $repo.git_dir } else { null })
   let found = (legacy find $repo $hooks)
   if ($found | is-empty) { return }
@@ -145,6 +155,12 @@ def leftovers [repo: record]: nothing -> nothing {
     line $f.what $f.where
     info $f.fix
   }
+}
+
+# Under git, whether a run has made jj-vet's own repository yet. Under jj it is
+# the user's, and always there.
+def made [repo: record]: nothing -> bool {
+  ($repo.jj_root | path join ".jj") | path exists
 }
 
 def refs-note [root: string]: nothing -> string {

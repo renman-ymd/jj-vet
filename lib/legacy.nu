@@ -33,7 +33,8 @@ export def block-error [file: string]: nothing -> record {
 }
 
 # Every leftover, as { what, where, fix }. Expects to run from the root of the
-# jj repository, as the commands that hold a repo record do.
+# jj repository, as the commands that hold a repo record do, unless that
+# repository is jj-vet's own and has not been made yet.
 export def find [repo: record, hooks_dir: any]: nothing -> list<record> {
   mut found = []
 
@@ -54,7 +55,9 @@ export def find [repo: record, hooks_dir: any]: nothing -> list<record> {
     $found = ($found | append { what: "cache and state", where: $state, fix: "delete it" })
   }
 
-  let config = (try { jj repo-config-path } catch { null })
+  let config = (if (($repo.jj_root | path join ".jj") | path exists) {
+    try { jj repo-config-path } catch { null }
+  } else { null })
   if $config != null and ($config | path exists) and (open --raw $config | str contains $BLOCK_BEGIN) {
     $found = ($found | append {
       what: "rendered block", where: $config,
