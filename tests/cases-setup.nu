@@ -316,6 +316,34 @@ stages = ["push", "ci"]
     }
 
     {
+      name: "an alias to a jj-vet kept in a folder named jj-ci is not jj-ci's"
+      run: {|ctx|
+        let copy = ($ctx.dir | path join "jj-ci")
+        mkdir $copy
+        for item in ["mod.nu" "commands" "lib"] { cp -r ((entry) | path dirname | path join $item) $copy }
+        # The packaged tree comes out of the store read-only, and the case
+        # directory has to be removable.
+        if not (is-windows) { ^chmod -R u+w $copy }
+
+        let work = (jj-repo ($ctx.dir | path join "repo"))
+        let config = ($ctx.dir | path join "jj-config.toml")
+        cp $env.JJ_CONFIG $config
+        let run = {|args: list<string>|
+          cd $work
+          let r = (^$nu.current-exe --no-config-file ($copy | path join "mod.nu") ...$args | complete)
+          { code: $r.exit_code, out: (($r.stdout + $r.stderr) | plain) }
+        }
+
+        with-env { JJ_CONFIG: $config } {
+          assert-ok (do $run [install --write]) "the copy writes aliases naming its own folder"
+          assert-in "jj-ci" (open --raw $config) "whose path holds jj-ci"
+          let doctor = (do $run [doctor])
+          assert-not-in "left by jj-ci" $doctor.out "and doctor does not take them for jj-ci's"
+        }
+      }
+    }
+
+    {
       name: "the package finds its own jj and git, with neither on PATH"
       skip: {|ctx| if (packaged) { null } else { "only the package names jj and git by store path" } }
       run: {|ctx|

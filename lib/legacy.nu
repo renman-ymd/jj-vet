@@ -10,6 +10,10 @@ const BLOCK_END = "# <<< jj-ci managed <<<"
 export const HOOK_MARKER = "# jj-ci — written by `jj-ci install`."
 const HOOKS = ["pre-push" "commit-msg"]
 
+# jj-vet's own directory, which a clone made before the rename still calls
+# jj-ci.
+const ROOT = (path self ".." | path expand)
+
 export def policy-file [root: string]: nothing -> any {
   [".jj-ci.toml" ".jj-ci/config.toml"]
   | each { |f| $root | path join $f }
@@ -78,7 +82,11 @@ export def find [repo: record, hooks_dir: any]: nothing -> list<record> {
 
   # jj warns on stderr when the user configuration has no aliases at all.
   let listed = (^$JJ config list --user aliases | complete)
-  let aliases = ($listed.stdout | lines | where { |l| $l =~ 'jj-ci' })
+  # A TOML string doubles a Windows path's backslashes.
+  let ours = [$ROOT ($ROOT | str replace --all '\' '\\')]
+  let aliases = ($listed.stdout | lines | where { |l|
+    ($ours | reduce --fold $l { |root, rest| $rest | str replace --all $root "" }) =~ 'jj-ci'
+  })
   for a in $aliases {
     $found = ($found | append {
       what: "jj alias", where: ($a | str replace --regex '\s*=.*$' ''),
