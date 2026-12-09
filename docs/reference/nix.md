@@ -27,7 +27,8 @@ Intel macOS after 26.05, so the flake does not offer it.
 The package brings its own jj and git. Every call jj-vet makes names them by
 store path, and the executable also puts them first on `PATH`, so the checks it
 runs see the same two. The build fails if any call to jj or git escapes that
-rewriting. The package refuses a jj older than 0.44.0.
+rewriting. The package refuses a jj older than 0.44.0 and a Nushell older than
+0.115.0 when it is evaluated, the same floors jj-vet checks when it runs.
 
 Its arguments can be overridden, for example to use your own jj:
 

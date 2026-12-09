@@ -8,8 +8,22 @@
   version,
 }:
 
-assert lib.assertMsg (lib.versionAtLeast jujutsu.version "0.44.0")
-  "jj-vet needs jj 0.44 or later for `jj run`, and was given ${jujutsu.version}";
+let
+  # The oldest jj and Nushell jj-vet accepts when it runs, read from the file
+  # it reads them from.
+  floor =
+    name:
+    lib.concatStringsSep "." (
+      builtins.match ''.*export const ${name} = \[([0-9]+) ([0-9]+) ([0-9]+)].*'' (
+        builtins.readFile ../lib/version.nu
+      )
+    );
+in
+
+assert lib.assertMsg (lib.versionAtLeast jujutsu.version (floor "JJ_FLOOR"))
+  "jj-vet needs jj ${floor "JJ_FLOOR"} or later for `jj run`, and was given ${jujutsu.version}";
+assert lib.assertMsg (lib.versionAtLeast nushell.version (floor "NUSHELL_FLOOR"))
+  "jj-vet needs Nushell ${floor "NUSHELL_FLOOR"} or later, and was given ${nushell.version}";
 
 let
   jj = lib.getExe' jujutsu "jj";
